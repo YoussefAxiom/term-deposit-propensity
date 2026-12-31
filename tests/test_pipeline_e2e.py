@@ -10,7 +10,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src import features as F
 from src.data import POSITIVE, chronological_split
 from src.train import build_models, evaluate_fold, evaluate_holdout
 

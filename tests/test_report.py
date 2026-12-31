@@ -5,8 +5,6 @@ import json
 
 import pytest
 
-import json
-
 from src import build_report
 from src.data import load_raw
 
