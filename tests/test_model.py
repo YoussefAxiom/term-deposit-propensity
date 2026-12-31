@@ -1,7 +1,6 @@
 """A fast end-to-end smoke test: the pipeline trains, scores and beats chance."""
 from __future__ import annotations
 
-import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
