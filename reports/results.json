@@ -1,0 +1,782 @@
+{
+  "dataset": {
+    "name": "UCI Bank Marketing (bank-additional-full)",
+    "source_url": "https://archive.ics.uci.edu/dataset/222/bank+marketing",
+    "file": "bank-additional-full.csv",
+    "sha256": "74adfc578bf77a7ff4bb1ba4a9f8709d9e3c6907342959c2c8416847e0afb4d8",
+    "rows": 41188,
+    "columns": 21,
+    "target": "y = did the client subscribe a term deposit",
+    "positive_rate": 0.11265417111780131,
+    "period": "May 2008 - Nov 2010 (UCI documentation); rows are in contact order",
+    "chronology_evidence": {
+      "distinct_nr_employed_values": 11,
+      "contiguous_nr_employed_blocks": 11,
+      "months_in_first_seen_order": [
+        "may",
+        "jun",
+        "jul",
+        "aug",
+        "oct",
+        "nov",
+        "dec",
+        "mar",
+        "apr",
+        "sep"
+      ]
+    }
+  },
+  "split": {
+    "policy": "chronological: earliest contacts train, latest contacts test",
+    "train_rows": 29655,
+    "validation_rows": 3295,
+    "test_rows": 8238,
+    "test_fraction": 0.2,
+    "validation_fraction_of_train_block": 0.1,
+    "train_positive_rate": 0.05651660765469567,
+    "validation_positive_rate": 0.12867981790591806,
+    "test_positive_rate": 0.3083272638990046,
+    "threshold_selection": "F1-optimal threshold picked on the validation block; models then refit on train + validation",
+    "model_selection": "highest validation ROC-AUC among non-leaky models"
+  },
+  "capacity_fraction": 0.1,
+  "models": [
+    {
+      "key": "dummy",
+      "name": "Dummy (training base rate)",
+      "group": "baseline",
+      "notes": "Predicts the training positive rate for every row. The floor every real model must beat.",
+      "n_features": 20,
+      "uses_duration": false,
+      "validation_roc_auc": 0.5,
+      "validation_pr_auc": 0.12867981790591806,
+      "roc_auc": 0.5,
+      "pr_auc": 0.3083272638990046,
+      "brier": 0.27308795105687406,
+      "pr_auc_ci": [
+        0.2988559116290362,
+        0.31864530225782955
+      ],
+      "roc_auc_ci": [
+        0.5,
+        0.5
+      ],
+      "top_capacity": {
+        "k": 824,
+        "precision_at_k": 0.07160194174757281,
+        "recall_at_k": 0.023228346456692913,
+        "lift_at_k": 0.23222708508523812
+      },
+      "threshold": 0.0565,
+      "precision": 0.3083272638990046,
+      "recall": 1.0,
+      "f1": 0.4713304880311746,
+      "flagged_rate": 1.0
+    },
+    {
+      "key": "logreg",
+      "name": "Logistic regression",
+      "group": "linear",
+      "notes": "One-hot categoricals, standardised numerics, macro features included. Extrapolates a linear trend.",
+      "n_features": 20,
+      "uses_duration": false,
+      "validation_roc_auc": 0.7226814337256758,
+      "validation_pr_auc": 0.30857378869352314,
+      "roc_auc": 0.748103838064468,
+      "pr_auc": 0.5284245493265275,
+      "brier": 0.19061183025045267,
+      "pr_auc_ci": [
+        0.5075928561929985,
+        0.550960095016458
+      ],
+      "roc_auc_ci": [
+        0.7366265032372833,
+        0.7592128122363397
+      ],
+      "top_capacity": {
+        "k": 824,
+        "precision_at_k": 0.5764563106796117,
+        "recall_at_k": 0.18700787401574803,
+        "lift_at_k": 1.8696248375506461
+      },
+      "threshold": 0.1177,
+      "precision": 0.44903523489932884,
+      "recall": 0.8429133858267717,
+      "f1": 0.5859332238642584,
+      "flagged_rate": 0.5787812575867929
+    },
+    {
+      "key": "logreg_nomacro",
+      "name": "Logistic regression, no macro features",
+      "group": "linear",
+      "notes": "Same model with the five macro columns removed.",
+      "n_features": 15,
+      "uses_duration": false,
+      "validation_roc_auc": 0.7367112077180391,
+      "validation_pr_auc": 0.3366310024719109,
+      "roc_auc": 0.7013698686927033,
+      "pr_auc": 0.4980305198642783,
+      "brier": 0.22182124268714185,
+      "pr_auc_ci": [
+        0.47810862224400685,
+        0.5222802581652117
+      ],
+      "roc_auc_ci": [
+        0.6895886557081697,
+        0.7139809616699544
+      ],
+      "top_capacity": {
+        "k": 824,
+        "precision_at_k": 0.5242718446601942,
+        "recall_at_k": 0.1700787401574803,
+        "lift_at_k": 1.7003745890986928
+      },
+      "threshold": 0.1265,
+      "precision": 0.5394059405940594,
+      "recall": 0.5362204724409448,
+      "f1": 0.5378084896347483,
+      "flagged_rate": 0.30650643360038843
+    },
+    {
+      "key": "histgb",
+      "name": "Gradient boosting (all features)",
+      "group": "tree",
+      "notes": "Ordinal-encoded categoricals, fixed seed. Trees cannot extrapolate past the macro values they saw.",
+      "n_features": 20,
+      "uses_duration": false,
+      "validation_roc_auc": 0.6205417874253268,
+      "validation_pr_auc": 0.20355807207300491,
+      "roc_auc": 0.658252964847453,
+      "pr_auc": 0.4750843424888905,
+      "brier": 0.24939185592068902,
+      "pr_auc_ci": [
+        0.4545506771903269,
+        0.49705497172522606
+      ],
+      "roc_auc_ci": [
+        0.6450409730042699,
+        0.6716539114351218
+      ],
+      "top_capacity": {
+        "k": 824,
+        "precision_at_k": 0.6444174757281553,
+        "recall_at_k": 0.20905511811023622,
+        "lift_at_k": 2.090043765767143
+      },
+      "threshold": 0.1094,
+      "precision": 0.5612167300380229,
+      "recall": 0.2905511811023622,
+      "f1": 0.38287937743190664,
+      "flagged_rate": 0.15962612284535083
+    },
+    {
+      "key": "histgb_nomacro",
+      "name": "Gradient boosting, no macro features",
+      "group": "tree",
+      "notes": "Drops the macro columns so the tree ranks on customer and campaign behaviour only.",
+      "n_features": 15,
+      "uses_duration": false,
+      "validation_roc_auc": 0.7134134119332558,
+      "validation_pr_auc": 0.311727116367991,
+      "roc_auc": 0.7043701616536262,
+      "pr_auc": 0.5303399949786056,
+      "brier": 0.21367010599343927,
+      "pr_auc_ci": [
+        0.5090671497349003,
+        0.5523401740725956
+      ],
+      "roc_auc_ci": [
+        0.6916805190245423,
+        0.7167095423453187
+      ],
+      "top_capacity": {
+        "k": 824,
+        "precision_at_k": 0.6286407766990292,
+        "recall_at_k": 0.20393700787401575,
+        "lift_at_k": 2.0388750860025993
+      },
+      "threshold": 0.097,
+      "precision": 0.4662064998561979,
+      "recall": 0.6381889763779528,
+      "f1": 0.5388067143094566,
+      "flagged_rate": 0.422068463219228
+    },
+    {
+      "key": "histgb_duration",
+      "name": "Gradient boosting + call duration (leaky upper bound)",
+      "group": "leakage",
+      "notes": "`duration` is only known after the call ends. Shown to measure how much leakage inflates the score; not usable for targeting.",
+      "n_features": 21,
+      "uses_duration": true,
+      "validation_roc_auc": 0.8452970663038979,
+      "validation_pr_auc": 0.4854005418698294,
+      "roc_auc": 0.7969117842149338,
+      "pr_auc": 0.5937238704390646,
+      "brier": 0.2456184565699989,
+      "pr_auc_ci": [
+        0.5732607770316905,
+        0.6158191642186623
+      ],
+      "roc_auc_ci": [
+        0.7870093370396801,
+        0.8059956228013768
+      ],
+      "top_capacity": {
+        "k": 824,
+        "precision_at_k": 0.6771844660194175,
+        "recall_at_k": 0.21968503937007874,
+        "lift_at_k": 2.1963171775858115
+      },
+      "threshold": 0.2304,
+      "precision": 0.6629327902240326,
+      "recall": 0.2562992125984252,
+      "f1": 0.3696763202725724,
+      "flagged_rate": 0.11920369021607186
+    }
+  ],
+  "best_model": "logreg_nomacro",
+  "walk_forward": {
+    "n_folds": 4,
+    "folds": [
+      {
+        "fold": 1,
+        "train_rows": 16476,
+        "test_rows": 6178,
+        "test_positive_rate": 0.05778569116218841,
+        "models": {
+          "dummy": {
+            "roc_auc": 0.5,
+            "pr_auc": 0.05778569116218841,
+            "brier": 0.054669573765350074,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.06634304207119741,
+              "recall_at_k": 0.11484593837535013,
+              "lift_at_k": 1.1480877140500214
+            }
+          },
+          "logreg": {
+            "roc_auc": 0.4938025029630475,
+            "pr_auc": 0.05889064446227393,
+            "brier": 0.054847205855165414,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.05339805825242718,
+              "recall_at_k": 0.09243697478991597,
+              "lift_at_k": 0.9240705991134318
+            }
+          },
+          "logreg_nomacro": {
+            "roc_auc": 0.4946419729204171,
+            "pr_auc": 0.05702218303371292,
+            "brier": 0.05620824721310441,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.045307443365695796,
+              "recall_at_k": 0.0784313725490196,
+              "lift_at_k": 0.7840599022780634
+            }
+          },
+          "histgb": {
+            "roc_auc": 0.5093677051648695,
+            "pr_auc": 0.058412192512984976,
+            "brier": 0.05501430099704894,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.05016181229773463,
+              "recall_at_k": 0.08683473389355742,
+              "lift_at_k": 0.8680663203792844
+            }
+          },
+          "histgb_nomacro": {
+            "roc_auc": 0.5011190526717473,
+            "pr_auc": 0.05950458152907693,
+            "brier": 0.055116706178025075,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.061488673139158574,
+              "recall_at_k": 0.10644257703081232,
+              "lift_at_k": 1.0640812959488002
+            }
+          }
+        }
+      },
+      {
+        "fold": 2,
+        "train_rows": 22654,
+        "test_rows": 6178,
+        "test_positive_rate": 0.08805438653285853,
+        "models": {
+          "dummy": {
+            "roc_auc": 0.5,
+            "pr_auc": 0.08805438653285853,
+            "brier": 0.08199257941576492,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.042071197411003236,
+              "recall_at_k": 0.04779411764705882,
+              "lift_at_k": 0.4777865029506948
+            }
+          },
+          "logreg": {
+            "roc_auc": 0.6361617164171313,
+            "pr_auc": 0.15665993313672597,
+            "brier": 0.08378463093958295,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.19093851132686085,
+              "recall_at_k": 0.21691176470588236,
+              "lift_at_k": 2.168415667237769
+            }
+          },
+          "logreg_nomacro": {
+            "roc_auc": 0.5094494234062101,
+            "pr_auc": 0.08938147412989914,
+            "brier": 0.08129679264291335,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.07119741100323625,
+              "recall_at_k": 0.08088235294117647,
+              "lift_at_k": 0.8085617742242528
+            }
+          },
+          "histgb": {
+            "roc_auc": 0.4441181690993757,
+            "pr_auc": 0.08357538559000174,
+            "brier": 0.0823051310284697,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.07766990291262135,
+              "recall_at_k": 0.08823529411764706,
+              "lift_at_k": 0.8820673900628211
+            }
+          },
+          "histgb_nomacro": {
+            "roc_auc": 0.4732406907118545,
+            "pr_auc": 0.08667616927260147,
+            "brier": 0.08160045004526614,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.08090614886731391,
+              "recall_at_k": 0.09191176470588236,
+              "lift_at_k": 0.9188201979821053
+            }
+          }
+        }
+      },
+      {
+        "fold": 3,
+        "train_rows": 28832,
+        "test_rows": 6178,
+        "test_positive_rate": 0.10634509550016187,
+        "models": {
+          "dummy": {
+            "roc_auc": 0.5,
+            "pr_auc": 0.10634509550016187,
+            "brier": 0.09759702773437375,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.08576051779935275,
+              "recall_at_k": 0.0806697108066971,
+              "lift_at_k": 0.8064360410417066
+            }
+          },
+          "logreg": {
+            "roc_auc": 0.6648735959586436,
+            "pr_auc": 0.20968141143318045,
+            "brier": 0.09147810848488125,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.24433656957928804,
+              "recall_at_k": 0.2298325722983257,
+              "lift_at_k": 2.2975819282509002
+            }
+          },
+          "logreg_nomacro": {
+            "roc_auc": 0.6660693899617263,
+            "pr_auc": 0.21373825212167297,
+            "brier": 0.09253031444683,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.2605177993527508,
+              "recall_at_k": 0.2450532724505327,
+              "lift_at_k": 2.449739671843675
+            }
+          },
+          "histgb": {
+            "roc_auc": 0.5600824801498194,
+            "pr_auc": 0.13147043599102404,
+            "brier": 0.10289196761072615,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.12944983818770225,
+              "recall_at_k": 0.121765601217656,
+              "lift_at_k": 1.2172619487421985
+            }
+          },
+          "histgb_nomacro": {
+            "roc_auc": 0.6522621389977166,
+            "pr_auc": 0.23051050552375763,
+            "brier": 0.09187498206528148,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.27993527508090615,
+              "recall_at_k": 0.2633181126331811,
+              "lift_at_k": 2.632328964155005
+            }
+          }
+        }
+      },
+      {
+        "fold": 4,
+        "train_rows": 35010,
+        "test_rows": 6178,
+        "test_positive_rate": 0.38459048235674975,
+        "models": {
+          "dummy": {
+            "roc_auc": 0.5,
+            "pr_auc": 0.38459048235674975,
+            "brier": 0.33903152556059796,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.10194174757281553,
+              "recall_at_k": 0.026515151515151516,
+              "lift_at_k": 0.2650657055996862
+            }
+          },
+          "logreg": {
+            "roc_auc": 0.6917885124256771,
+            "pr_auc": 0.5483806467831841,
+            "brier": 0.22809567916791637,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.580906148867314,
+              "recall_at_k": 0.1510942760942761,
+              "lift_at_k": 1.5104537827029738
+            }
+          },
+          "logreg_nomacro": {
+            "roc_auc": 0.6613634924556808,
+            "pr_auc": 0.5263345295410056,
+            "brier": 0.2684931708902029,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.5226537216828478,
+              "recall_at_k": 0.13594276094276095,
+              "lift_at_k": 1.3589876652174386
+            }
+          },
+          "histgb": {
+            "roc_auc": 0.6394480266455542,
+            "pr_auc": 0.5346129936469906,
+            "brier": 0.2896217829460879,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.6699029126213593,
+              "recall_at_k": 0.17424242424242425,
+              "lift_at_k": 1.7418603510836521
+            }
+          },
+          "histgb_nomacro": {
+            "roc_auc": 0.6648405300594937,
+            "pr_auc": 0.5649784366973136,
+            "brier": 0.25639039688582105,
+            "top_capacity": {
+              "k": 618,
+              "precision_at_k": 0.6715210355987055,
+              "recall_at_k": 0.17466329966329966,
+              "lift_at_k": 1.7460677432360279
+            }
+          }
+        }
+      }
+    ],
+    "summary": {
+      "dummy": {
+        "name": "Dummy (training base rate)",
+        "roc_auc": {
+          "mean": 0.5,
+          "std": 0.0,
+          "values": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "pr_auc": {
+          "mean": 0.15919391388798965,
+          "std": 0.1312831583555172,
+          "values": [
+            0.05778569116218841,
+            0.08805438653285853,
+            0.10634509550016187,
+            0.38459048235674975
+          ]
+        },
+        "brier": {
+          "mean": 0.14332267661902168,
+          "std": 0.11403238793047288,
+          "values": [
+            0.054669573765350074,
+            0.08199257941576492,
+            0.09759702773437375,
+            0.33903152556059796
+          ]
+        },
+        "precision_at_k": {
+          "mean": 0.07402912621359223,
+          "std": 0.022344602717866466,
+          "values": [
+            0.06634304207119741,
+            0.042071197411003236,
+            0.08576051779935275,
+            0.10194174757281553
+          ]
+        }
+      },
+      "logreg": {
+        "name": "Logistic regression",
+        "roc_auc": {
+          "mean": 0.6216565819411248,
+          "std": 0.07639251012301523,
+          "values": [
+            0.4938025029630475,
+            0.6361617164171313,
+            0.6648735959586436,
+            0.6917885124256771
+          ]
+        },
+        "pr_auc": {
+          "mean": 0.24340315895384113,
+          "std": 0.18419940252868905,
+          "values": [
+            0.05889064446227393,
+            0.15665993313672597,
+            0.20968141143318045,
+            0.5483806467831841
+          ]
+        },
+        "brier": {
+          "mean": 0.1145514061118865,
+          "std": 0.06696242414594242,
+          "values": [
+            0.054847205855165414,
+            0.08378463093958295,
+            0.09147810848488125,
+            0.22809567916791637
+          ]
+        },
+        "precision_at_k": {
+          "mean": 0.2673948220064725,
+          "std": 0.1939466533708323,
+          "values": [
+            0.05339805825242718,
+            0.19093851132686085,
+            0.24433656957928804,
+            0.580906148867314
+          ]
+        }
+      },
+      "logreg_nomacro": {
+        "name": "Logistic regression, no macro features",
+        "roc_auc": {
+          "mean": 0.5828810696860086,
+          "std": 0.08102180599607399,
+          "values": [
+            0.4946419729204171,
+            0.5094494234062101,
+            0.6660693899617263,
+            0.6613634924556808
+          ]
+        },
+        "pr_auc": {
+          "mean": 0.22161910970657264,
+          "std": 0.18539992956727902,
+          "values": [
+            0.05702218303371292,
+            0.08938147412989914,
+            0.21373825212167297,
+            0.5263345295410056
+          ]
+        },
+        "brier": {
+          "mean": 0.12463213129826267,
+          "std": 0.08409266443529678,
+          "values": [
+            0.05620824721310441,
+            0.08129679264291335,
+            0.09253031444683,
+            0.2684931708902029
+          ]
+        },
+        "precision_at_k": {
+          "mean": 0.22491909385113268,
+          "std": 0.19092136942415122,
+          "values": [
+            0.045307443365695796,
+            0.07119741100323625,
+            0.2605177993527508,
+            0.5226537216828478
+          ]
+        }
+      },
+      "histgb": {
+        "name": "Gradient boosting (all features)",
+        "roc_auc": {
+          "mean": 0.5382540952649046,
+          "std": 0.07143648623604208,
+          "values": [
+            0.5093677051648695,
+            0.4441181690993757,
+            0.5600824801498194,
+            0.6394480266455542
+          ]
+        },
+        "pr_auc": {
+          "mean": 0.20201775193525034,
+          "std": 0.1938089713085215,
+          "values": [
+            0.058412192512984976,
+            0.08357538559000174,
+            0.13147043599102404,
+            0.5346129936469906
+          ]
+        },
+        "brier": {
+          "mean": 0.13245829564558317,
+          "std": 0.09231392327562805,
+          "values": [
+            0.05501430099704894,
+            0.0823051310284697,
+            0.10289196761072615,
+            0.2896217829460879
+          ]
+        },
+        "precision_at_k": {
+          "mean": 0.23179611650485438,
+          "std": 0.25453793217805665,
+          "values": [
+            0.05016181229773463,
+            0.07766990291262135,
+            0.12944983818770225,
+            0.6699029126213593
+          ]
+        }
+      },
+      "histgb_nomacro": {
+        "name": "Gradient boosting, no macro features",
+        "roc_auc": {
+          "mean": 0.5728656031102031,
+          "std": 0.08636533993515727,
+          "values": [
+            0.5011190526717473,
+            0.4732406907118545,
+            0.6522621389977166,
+            0.6648405300594937
+          ]
+        },
+        "pr_auc": {
+          "mean": 0.2354174232556874,
+          "std": 0.2010620724696058,
+          "values": [
+            0.05950458152907693,
+            0.08667616927260147,
+            0.23051050552375763,
+            0.5649784366973136
+          ]
+        },
+        "brier": {
+          "mean": 0.12124563379359844,
+          "std": 0.07916994037547306,
+          "values": [
+            0.055116706178025075,
+            0.08160045004526614,
+            0.09187498206528148,
+            0.25639039688582105
+          ]
+        },
+        "precision_at_k": {
+          "mean": 0.27346278317152106,
+          "std": 0.24520570253130197,
+          "values": [
+            0.061488673139158574,
+            0.08090614886731391,
+            0.27993527508090615,
+            0.6715210355987055
+          ]
+        }
+      }
+    }
+  },
+  "calibration": [
+    {
+      "bin": "0.0-0.1",
+      "n": 5289,
+      "mean_pred": 0.05820868540963414,
+      "observed": 0.19474380790319532
+    },
+    {
+      "bin": "0.1-0.2",
+      "n": 963,
+      "mean_pred": 0.1389393498167993,
+      "observed": 0.39667705088265837
+    },
+    {
+      "bin": "0.2-0.3",
+      "n": 580,
+      "mean_pred": 0.25032143894955594,
+      "observed": 0.5982758620689655
+    },
+    {
+      "bin": "0.3-0.4",
+      "n": 329,
+      "mean_pred": 0.34409818059575736,
+      "observed": 0.6109422492401215
+    },
+    {
+      "bin": "0.4-0.5",
+      "n": 212,
+      "mean_pred": 0.4492324033787954,
+      "observed": 0.5943396226415094
+    },
+    {
+      "bin": "0.5-0.6",
+      "n": 223,
+      "mean_pred": 0.5432627928273566,
+      "observed": 0.5246636771300448
+    },
+    {
+      "bin": "0.6-0.7",
+      "n": 223,
+      "mean_pred": 0.6561953018826143,
+      "observed": 0.4349775784753363
+    },
+    {
+      "bin": "0.7-0.8",
+      "n": 196,
+      "mean_pred": 0.7456294412640772,
+      "observed": 0.46938775510204084
+    },
+    {
+      "bin": "0.8-0.9",
+      "n": 103,
+      "mean_pred": 0.842119744723206,
+      "observed": 0.6407766990291263
+    },
+    {
+      "bin": "0.9-1.0",
+      "n": 120,
+      "mean_pred": 0.9269543295764845,
+      "observed": 0.6833333333333333
+    }
+  ],
+  "environment": {
+    "python": "3.10.12",
+    "scikit_learn": "1.7.2",
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "generated_on": "2026-12-31"
+  },
+  "runtime_seconds": 36.6
+}

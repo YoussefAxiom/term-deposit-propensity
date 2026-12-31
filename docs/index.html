@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Term-deposit propensity - time-aware ML benchmark</title>
+<meta name="description" content="Chronological benchmark on the UCI Bank Marketing data: dummy baseline, logistic regression and gradient boosting, leakage rules, honest metrics.">
+<style>
+:root {
+  --bg: #0b0f14;
+  --panel: #121821;
+  --panel-2: #172030;
+  --line: #22304a;
+  --text: #e6edf6;
+  --muted: #93a4bb;
+  --accent: #5ee0c0;
+  --accent-2: #7aa2ff;
+  --warn: #ffb454;
+  --bad: #ff7a85;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding: 56px 24px 80px; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 36px; }
+h1 { font-size: 34px; line-height: 1.2; margin: 0 0 10px; letter-spacing: -0.5px; }
+h2 { font-size: 21px; margin: 44px 0 12px; letter-spacing: -0.2px; }
+h3 { font-size: 16px; margin: 26px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+p { margin: 0 0 14px; }
+.lede { color: var(--muted); max-width: 74ch; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.badge { border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+  border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 28px 0 8px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; }
+.card .k { color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.07em; }
+.card .v { font-size: 27px; font-weight: 650; margin-top: 6px; letter-spacing: -0.5px; }
+.card .s { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.card.accent .v { color: var(--accent); }
+.card.blue .v { color: var(--accent-2); }
+.card.warn .v { color: var(--warn); }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr.leaky td { color: var(--muted); font-style: italic; }
+tr.best td { background: rgba(94, 224, 192, 0.06); }
+.bar { height: 7px; border-radius: 4px; background: var(--panel-2); overflow: hidden; min-width: 90px; }
+.bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.callout { border-left: 3px solid var(--warn); background: var(--panel); padding: 16px 18px; border-radius: 0 12px 12px 0; margin: 18px 0; }
+.callout strong { color: var(--warn); }
+.note { color: var(--muted); font-size: 14px; }
+code { background: var(--panel-2); padding: 1px 6px; border-radius: 6px; font-size: 13.5px; }
+footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+a { color: var(--accent-2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Term-deposit propensity: a time-aware benchmark</h1>
+  <p class="lede">Who will subscribe a term deposit, scored on the contacts that
+  actually came next. Chronological split, an explicit leakage rule, a dummy
+  baseline, four candidate models and an expanding-window check. Every number on
+  this page is rendered from the same <code>results.json</code> the README uses.</p>
+  <div class="badges">
+    <span class="badge">41,188 contacts</span>
+    <span class="badge">29,655 train / 3,295 validation / 8,238 holdout</span>
+    <span class="badge">4-fold expanding window</span>
+    <span class="badge">generated 2026-12-31</span>
+    <span class="badge">scikit-learn 1.7.2</span>
+  </div>
+</header>
+
+<div class="cards">
+  <div class="card accent">
+    <div class="k">Holdout ROC-AUC (Logistic regression, no macro features)</div>
+    <div class="v">0.7014</div>
+    <div class="s">95% CI 0.6896 - 0.7140</div>
+  </div>
+  <div class="card blue">
+    <div class="k">Holdout PR-AUC</div>
+    <div class="v">0.4980</div>
+    <div class="s">95% CI 0.4781 - 0.5223</div>
+  </div>
+  <div class="card">
+    <div class="k">Precision in the top 10%</div>
+    <div class="v">52.43%</div>
+    <div class="s">1.70x the 30.83% base rate</div>
+  </div>
+  <div class="card warn">
+    <div class="k">Base rate shift</div>
+    <div class="v">5.65% → 30.83%</div>
+    <div class="s">train block → holdout</div>
+  </div>
+</div>
+
+<h2>What was predicted, and from what</h2>
+<p><strong>UCI Bank Marketing (bank-additional-full)</strong>, 41,188 rows x 21 columns, one row per
+outbound call. Target: <code>y = did the client subscribe a term deposit</code>; 11.27% of all
+contacts say yes. Source: <a href="https://archive.ics.uci.edu/dataset/222/bank+marketing">UCI Machine Learning Repository</a>.
+The file is included unmodified, SHA-256 <code>74adfc578bf77a7f…</code>.</p>
+<p>The file has no date column; rows are in contact order (May 2008 - Nov 2010 (UCI documentation); rows are in contact order). The split
+therefore follows row position, and the ordering is checked instead of assumed:
+<code>nr.employed</code> takes 11 distinct values in exactly
+11 contiguous runs, so each value appears once, in one block.
+Months first appear in the order may, jun, jul, aug, oct, nov, dec, mar, apr, sep.</p>
+
+<h2>Split design</h2>
+<table>
+<thead><tr><th>Block</th><th class="n">Rows</th><th class="n">Subscription rate</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td>Train</td><td class="n">29,655</td><td class="n">5.65%</td><td>fitting</td></tr>
+<tr><td>Validation (last 10% of the training block)</td><td class="n">3,295</td><td class="n">12.87%</td><td>decision threshold and model choice</td></tr>
+<tr><td>Holdout (last 20%)</td><td class="n">8,238</td><td class="n">30.83%</td><td>final numbers, scored once</td></tr>
+</tbody>
+</table>
+<p class="note">F1-optimal threshold picked on the validation block; models then refit on train + validation. Highest validation roc-auc among non-leaky models.</p>
+
+<h2>Leakage rule</h2>
+<p><code>duration</code> is the length of the last call: it exists only after the
+call ends, so it cannot be used to decide who to call. Every model below excludes
+it except the italic upper-bound row, which exists to show how much a leaky
+feature would inflate the score.</p>
+
+<h2>Holdout results</h2>
+<table>
+<thead><tr><th>Model</th><th class="n">ROC-AUC</th><th class="n">95% CI</th><th class="n">PR-AUC</th><th class="n">Brier</th><th class="n">P@top 10%</th><th class="n">Lift</th><th>ROC-AUC</th></tr></thead>
+<tbody>
+['<tr><td>Dummy (training base rate)</td><td class=\'n\'>0.5000</td><td class=\'n\'>0.5000 - 0.5000</td><td class=\'n\'>0.3083</td><td class=\'n\'>0.2731</td><td class=\'n\'>7.16%</td><td class=\'n\'>0.23x</td><td><div class="bar"><span style="width:50.0%"></span></div></td></tr>', '<tr><td>Logistic regression</td><td class=\'n\'>0.7481</td><td class=\'n\'>0.7366 - 0.7592</td><td class=\'n\'>0.5284</td><td class=\'n\'>0.1906</td><td class=\'n\'>57.65%</td><td class=\'n\'>1.87x</td><td><div class="bar"><span style="width:74.8%"></span></div></td></tr>', '<tr class="best"><td>Logistic regression, no macro features</td><td class=\'n\'>0.7014</td><td class=\'n\'>0.6896 - 0.7140</td><td class=\'n\'>0.4980</td><td class=\'n\'>0.2218</td><td class=\'n\'>52.43%</td><td class=\'n\'>1.70x</td><td><div class="bar"><span style="width:70.1%"></span></div></td></tr>', '<tr><td>Gradient boosting (all features)</td><td class=\'n\'>0.6583</td><td class=\'n\'>0.6450 - 0.6717</td><td class=\'n\'>0.4751</td><td class=\'n\'>0.2494</td><td class=\'n\'>64.44%</td><td class=\'n\'>2.09x</td><td><div class="bar"><span style="width:65.8%"></span></div></td></tr>', '<tr><td>Gradient boosting, no macro features</td><td class=\'n\'>0.7044</td><td class=\'n\'>0.6917 - 0.7167</td><td class=\'n\'>0.5303</td><td class=\'n\'>0.2137</td><td class=\'n\'>62.86%</td><td class=\'n\'>2.04x</td><td><div class="bar"><span style="width:70.4%"></span></div></td></tr>', '<tr class=\'leaky\'><td>Gradient boosting + call duration (leaky upper bound)</td><td class=\'n\'>0.7969</td><td class=\'n\'>0.7870 - 0.8060</td><td class=\'n\'>0.5937</td><td class=\'n\'>0.2456</td><td class=\'n\'>67.72%</td><td class=\'n\'>2.20x</td><td><div class="bar"><span style="width:79.7%"></span></div></td></tr>']
+</tbody>
+</table>
+<p class="note">95% percentile bootstrap intervals over the 8,238 holdout rows,
+1,000 resamples, seed 0. The highlighted row is the model chosen on the validation
+block; the italic row uses the leaky feature and is not usable for targeting.</p>
+
+<h3>At the F1-optimal threshold (chosen on validation)</h3>
+<table>
+<thead><tr><th>Model</th><th class="n">Threshold</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">Flagged</th></tr></thead>
+<tbody>
+<tr><td>Dummy (training base rate)</td><td class='n'>0.057</td><td class='n'>30.83%</td><td class='n'>100.00%</td><td class='n'>0.471</td><td class='n'>100.00%</td></tr><tr><td>Logistic regression</td><td class='n'>0.118</td><td class='n'>44.90%</td><td class='n'>84.29%</td><td class='n'>0.586</td><td class='n'>57.88%</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>0.127</td><td class='n'>53.94%</td><td class='n'>53.62%</td><td class='n'>0.538</td><td class='n'>30.65%</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.109</td><td class='n'>56.12%</td><td class='n'>29.06%</td><td class='n'>0.383</td><td class='n'>15.96%</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.097</td><td class='n'>46.62%</td><td class='n'>63.82%</td><td class='n'>0.539</td><td class='n'>42.21%</td></tr>
+</tbody>
+</table>
+
+<h2>Does it hold up along the timeline?</h2>
+<p>A single holdout can be lucky. Four expanding-window folds train on everything
+before each test block and score the block that follows it.</p>
+<table>
+<thead><tr><th>Model</th><th class="n">ROC-AUC mean ± std</th><th class="n">PR-AUC mean ± std</th><th class="n">Brier</th><th class="n">P@top 10% mean ± std</th></tr></thead>
+<tbody>
+<tr><td>Dummy (training base rate)</td><td class='n'>0.5000 ± 0.0000</td><td class='n'>0.1592 ± 0.1313</td><td class='n'>0.1433</td><td class='n'>0.0740 ± 0.0223</td></tr><tr><td>Logistic regression</td><td class='n'>0.6217 ± 0.0764</td><td class='n'>0.2434 ± 0.1842</td><td class='n'>0.1146</td><td class='n'>0.2674 ± 0.1939</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>0.5829 ± 0.0810</td><td class='n'>0.2216 ± 0.1854</td><td class='n'>0.1246</td><td class='n'>0.2249 ± 0.1909</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.5383 ± 0.0714</td><td class='n'>0.2020 ± 0.1938</td><td class='n'>0.1325</td><td class='n'>0.2318 ± 0.2545</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.5729 ± 0.0864</td><td class='n'>0.2354 ± 0.2011</td><td class='n'>0.1212</td><td class='n'>0.2735 ± 0.2452</td></tr>
+</tbody>
+</table>
+<p class="note">Per-fold subscription rates: fold 1 = 5.78%, fold 2 = 8.81%, fold 3 = 10.63%, fold 4 = 38.46%. The spread is the story: the
+same model that reaches 0.7014 on the final holdout averages
+0.5829 across folds.</p>
+
+<h2>What the macro features do</h2>
+<p>Five columns describe the national economy on the contact date. They move
+monotonically with time, so they help a model that can extrapolate a trend and hurt
+one that cannot leave the range it was trained on.</p>
+<table>
+<thead><tr><th>Model</th><th class="n">Macro features</th><th class="n">ROC-AUC</th><th class="n">PR-AUC</th><th class="n">P@top 10%</th></tr></thead>
+<tbody>
+<tr><td>Logistic regression</td><td class='n'>yes</td><td class='n'>0.7481</td><td class='n'>0.5284</td><td class='n'>57.65%</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>no</td><td class='n'>0.7014</td><td class='n'>0.4980</td><td class='n'>52.43%</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>yes</td><td class='n'>0.6583</td><td class='n'>0.4751</td><td class='n'>64.44%</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>no</td><td class='n'>0.7044</td><td class='n'>0.5303</td><td class='n'>62.86%</td></tr>
+</tbody>
+</table>
+<p>The tree keeps the best precision at the top of the list but loses on ROC-AUC
+once the economy moves; the linear model extrapolates the macro trend and wins on
+ranking. Reporting one winner would hide that trade-off.</p>
+
+<div class="callout">
+  <strong>Calibration warning.</strong> The holdout subscription rate is
+  30.83%, against 5.65% in training.
+  The ranking still works; the probabilities do not. Any deployment needs
+  recalibration on recent data before scores are used to size a campaign.
+</div>
+
+<h2>Calibration of Logistic regression, no macro features</h2>
+<table>
+<thead><tr><th>Predicted bin</th><th class="n">Rows</th><th class="n">Mean prediction</th><th class="n">Observed rate</th></tr></thead>
+<tbody>
+<tr><td>0.0-0.1</td><td class='n'>5,289</td><td class='n'>5.82%</td><td class='n'>19.47%</td></tr><tr><td>0.1-0.2</td><td class='n'>963</td><td class='n'>13.89%</td><td class='n'>39.67%</td></tr><tr><td>0.2-0.3</td><td class='n'>580</td><td class='n'>25.03%</td><td class='n'>59.83%</td></tr><tr><td>0.3-0.4</td><td class='n'>329</td><td class='n'>34.41%</td><td class='n'>61.09%</td></tr><tr><td>0.4-0.5</td><td class='n'>212</td><td class='n'>44.92%</td><td class='n'>59.43%</td></tr><tr><td>0.5-0.6</td><td class='n'>223</td><td class='n'>54.33%</td><td class='n'>52.47%</td></tr><tr><td>0.6-0.7</td><td class='n'>223</td><td class='n'>65.62%</td><td class='n'>43.50%</td></tr><tr><td>0.7-0.8</td><td class='n'>196</td><td class='n'>74.56%</td><td class='n'>46.94%</td></tr><tr><td>0.8-0.9</td><td class='n'>103</td><td class='n'>84.21%</td><td class='n'>64.08%</td></tr><tr><td>0.9-1.0</td><td class='n'>120</td><td class='n'>92.70%</td><td class='n'>68.33%</td></tr>
+</tbody>
+</table>
+
+<h2>Reproduce</h2>
+<p><code>python -m src.train</code> rebuilds <code>reports/results.json</code> in about
+36.6s; <code>python -m src.build_report</code> regenerates this page and the
+README from it. The test suite re-renders both and fails on any character that
+differs, so the two documents cannot disagree. CI runs it on every push.</p>
+
+<footer>
+  <p>Source and tests: <a href="https://github.com/YoussefAxiom/term-deposit-propensity">github.com/YoussefAxiom/term-deposit-propensity</a> ·
+  Live report: <a href="https://youssefaxiom.github.io/term-deposit-propensity/">youssefaxiom.github.io/term-deposit-propensity/</a></p>
+  <p>Data: UCI Bank Marketing, CC BY 4.0 · Moro, Cortez &amp; Rita (2014), Decision
+  Support Systems 62, 22-31. Generated with scikit-learn
+  1.7.2 on Python 3.10.12.</p>
+</footer>
+</div>
+</body>
+</html>
