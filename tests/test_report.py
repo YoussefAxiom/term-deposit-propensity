@@ -77,6 +77,14 @@ def test_page_matches_results(results):
     )
 
 
+def test_page_contains_no_render_artifacts(results):
+    """Guards the bug where a list of table rows was interpolated as a Python repr."""
+    page = build_report.page(results)
+    assert "['" not in page
+    assert "\\'n\\'" not in page
+    assert "<td class=\"n\">" in page  # rows are real markup
+
+
 def test_no_number_is_hard_coded_twice(results):
     """The two documents must quote the same figures for every model."""
     readme = build_report.readme(results)

@@ -333,6 +333,7 @@ def page(r: dict) -> str:
             f"<td class='n'>{num(leaky['top_capacity']['lift_at_k'], 2)}x</td>"
             f"<td>{_bar(leaky['roc_auc'])}</td></tr>"
         )
+    rows = "".join(rows)
 
     thr_rows = "".join(
         f"<tr><td>{m['name']}</td><td class='n'>{num(m['threshold'], 3)}</td>"
