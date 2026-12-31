@@ -6,6 +6,7 @@ either committed file differs from the render.
 """
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 
@@ -35,6 +36,11 @@ def ci(pair) -> str:
     return f"{num(pair[0])} - {num(pair[1])}"
 
 
+def esc(value) -> str:
+    """Escape any JSON-derived string before it goes into the page."""
+    return html.escape(str(value), quote=True)
+
+
 def model_by_key(r: dict, key: str) -> dict:
     for m in r["models"]:
         if m["key"] == key:
@@ -44,6 +50,28 @@ def model_by_key(r: dict, key: str) -> dict:
 
 def headline_rows(r: dict) -> list[dict]:
     return [m for m in r["models"] if m["group"] != "leakage"]
+
+
+def narrative(r: dict) -> str:
+    """Two sentences derived from the numbers, so a retraining cannot contradict them."""
+    ranked = [m for m in headline_rows(r) if m["group"] != "baseline"]
+    top_roc = max(ranked, key=lambda m: m["roc_auc"])
+    top_pk = max(ranked, key=lambda m: m["top_capacity"]["precision_at_k"])
+    if top_roc["key"] == top_pk["key"]:
+        return (
+            f"One model leads on both measures here: {top_roc['name']} "
+            f"(ROC-AUC {num(top_roc['roc_auc'])}, precision@top 10% "
+            f"{pct(top_roc['top_capacity']['precision_at_k'])})."
+        )
+    return (
+        f"The ranking winner and the top-of-list winner are different models: "
+        f"{top_roc['name']} leads on ROC-AUC ({num(top_roc['roc_auc'])}), while "
+        f"{top_pk['name']} puts the most positives in the top 10% "
+        f"({pct(top_pk['top_capacity']['precision_at_k'])} against "
+        f"{pct(top_roc['top_capacity']['precision_at_k'])}). Which one matters "
+        f"depends on whether the campaign is scored by ranking quality or by a "
+        f"fixed daily call budget."
+    )
 
 
 def readme(r: dict) -> str:
@@ -89,8 +117,8 @@ def readme(r: dict) -> str:
     a(f"- Across four expanding-window folds the same model averages ROC-AUC "
       f"{num(wf['summary'][best['key']]['roc_auc']['mean'])} "
       f"(std {num(wf['summary'][best['key']]['roc_auc']['std'])}) - see the drift note.")
-    a(f"- The subscription rate jumps from {pct(s['train_positive_rate'])} in the training block to "
-      f"{pct(s['test_positive_rate'])} in the holdout, so the probabilities are badly calibrated even where the ranking is good.")
+    a(f"- The subscription rate is {pct(s['train_positive_rate'])} in the training block and "
+      f"{pct(s['test_positive_rate'])} in the holdout; the probabilities are badly calibrated even where the ranking works (see the calibration table).")
     a("")
     a("## Dataset")
     a("")
@@ -98,9 +126,9 @@ def readme(r: dict) -> str:
     a(f"- Source: {d['source_url']} (file `{d['file']}`, SHA-256 `{d['sha256']}`).")
     a(f"- Target: `{d['target']}`. Positive rate over the whole file: {pct(d['positive_rate'])}.")
     a(f"- Period: {d['period']}; rows are in contact order.")
-    a("- The file carries no date column. Row order *is* the time order, so the")
-    a("  split is made on row position and the ordering is checked rather than")
-    a(f"  assumed: the macro series `nr.employed` has "
+    a("- The file carries no date column. Row order is the time order per the UCI")
+    a("  documentation, so the split follows row position. The check below is a")
+    a(f"  consistency check, not a proof of row-level chronology: the macro series `nr.employed` has "
       f"{d['chronology_evidence']['distinct_nr_employed_values']} distinct values and exactly "
       f"{d['chronology_evidence']['contiguous_nr_employed_blocks']} contiguous runs, i.e. each")
     a("  value appears once, in one block. Shuffled rows would scatter them.")
@@ -117,6 +145,14 @@ def readme(r: dict) -> str:
     a(f"- {s['threshold_selection']}.")
     a(f"- {s['model_selection'][0].upper() + s['model_selection'][1:]}.")
     a(f"- Four expanding-window folds ({wf['n_folds']} folds, 15% test blocks) repeat the comparison along the timeline.")
+    a("")
+    a("## Prediction-time contract")
+    a("")
+    a("The decision being modelled is *whom to call next*. Every feature is known")
+    a("before the call is placed: client attributes, the previous campaign outcome,")
+    a("the contact number within this campaign, the scheduled channel and slot, and")
+    a("macro series published before the contact. `duration` (call length) and the")
+    a("outcome are known only afterwards and are excluded.")
     a("")
     a("## Leakage rule")
     a("")
@@ -162,6 +198,12 @@ def readme(r: dict) -> str:
     a("Per-fold subscription rates: " + ", ".join(
         f"fold {f['fold']} = {pct(f['test_positive_rate'])}" for f in wf["folds"]) + ".")
     a("")
+    a("Best model in each fold by ROC-AUC: " + ", ".join(
+        f"fold {f['fold']} = {model_by_key(r, f['winner'])['name']}" for f in wf["folds"]) + ".")
+    a("The folds compare fixed specifications; they do not re-run model selection,")
+    a("so they show how stable each model is across periods, not how reliable the")
+    a("selection rule is.")
+    a("")
     a("### What the macro features do")
     a("")
     a("The five macro columns (`emp.var.rate`, `cons.price.idx`, `cons.conf.idx`,")
@@ -175,10 +217,7 @@ def readme(r: dict) -> str:
         has = "no" if key.endswith("nomacro") else "yes"
         a(f"| {m['name']} | {has} | {num(m['roc_auc'])} | {num(m['pr_auc'])} | {pct(m['top_capacity']['precision_at_k'])} |")
     a("")
-    a("A tree can only split on thresholds it has seen, so in the holdout - a")
-    a("different economic regime - it loses to the linear model on ROC-AUC, while")
-    a("keeping the best precision at the top of the list. That trade-off, not a")
-    a("single winner, is the honest reading of this table.")
+    a(narrative(r))
     a("")
     a(f"## Calibration of {best['name']}")
     a("")
@@ -190,11 +229,12 @@ def readme(r: dict) -> str:
         else:
             a(f"| {row['bin']} | {row['n']:,} | {pct(row['mean_pred'])} | {pct(row['observed'])} |")
     a("")
-    a(f"Observed rates sit far above the predictions because the holdout subscription")
-    a(f"rate ({pct(s['test_positive_rate'])}) is much higher than the training rate "
-      f"({pct(s['train_positive_rate'])}). Brier score for this model: {num(best['brier'])}.")
-    a("A deployed version would need a recalibration step on recent data before its")
-    a("probabilities were used to size a campaign.")
+    a(f"Mean predicted probability on the holdout: {pct(best['mean_prediction'])}; "
+      f"observed subscription rate: {pct(s['test_positive_rate'])}. Brier score: {num(best['brier'])}.")
+    a("The gap between those two numbers is the calibration error, reported as")
+    a("observed. The table above shows it row by row; the cause is not attributed")
+    a("here, and a deployed model would need a recalibration step fitted on a")
+    a("separate recent period before its probabilities sized a campaign.")
     a("")
     a("## Reproduce")
     a("")
@@ -233,6 +273,15 @@ def readme(r: dict) -> str:
     a("  would need its own inner time split.")
     a("- The four folds are small (6,178 rows each) and their base rates swing from")
     a(f"  {pct(wf['folds'][0]['test_positive_rate'])} to {pct(wf['folds'][-1]['test_positive_rate'])}; the means carry that variance.")
+    a("")
+    a("## Review and security")
+    a("")
+    a("- [`REVIEW.md`](REVIEW.md) records an independent code review by a different")
+    a("  model: 21 findings, each fixed or explicitly left open, and what changed in")
+    a("  the numbers because of it.")
+    a("- [`SECURITY.md`](SECURITY.md) records the pre-publish gate: dependency audit,")
+    a("  static analysis, CodeQL, secret scan, and why there is no input-validation or")
+    a("  authentication surface to review.")
     a("")
     a("## Data licence")
     a("")
@@ -299,7 +348,7 @@ a:hover { text-decoration: underline; }
 
 
 def _bar(value: float, ceiling: float = 1.0) -> str:
-    width = max(2.0, min(100.0, value / ceiling * 100))
+    width = max(0.0, min(100.0, value / ceiling * 100))
     return f'<div class="bar"><span style="width:{width:.1f}%"></span></div>'
 
 
@@ -313,7 +362,7 @@ def page(r: dict) -> str:
     for m in headline_rows(r):
         cls = ' class="best"' if m["key"] == best["key"] else ""
         rows.append(
-            f"<tr{cls}><td>{m['name']}</td>"
+            f"<tr{cls}><td>{esc(m['name'])}</td>"
             f"<td class='n'>{num(m['roc_auc'])}</td>"
             f"<td class='n'>{ci(m['roc_auc_ci'])}</td>"
             f"<td class='n'>{num(m['pr_auc'])}</td>"
@@ -324,7 +373,7 @@ def page(r: dict) -> str:
         )
     if leaky:
         rows.append(
-            f"<tr class='leaky'><td>{leaky['name']}</td>"
+            f"<tr class='leaky'><td>{esc(leaky['name'])}</td>"
             f"<td class='n'>{num(leaky['roc_auc'])}</td>"
             f"<td class='n'>{ci(leaky['roc_auc_ci'])}</td>"
             f"<td class='n'>{num(leaky['pr_auc'])}</td>"
@@ -336,14 +385,14 @@ def page(r: dict) -> str:
     rows = "".join(rows)
 
     thr_rows = "".join(
-        f"<tr><td>{m['name']}</td><td class='n'>{num(m['threshold'], 3)}</td>"
+        f"<tr><td>{esc(m['name'])}</td><td class='n'>{num(m['threshold'], 3)}</td>"
         f"<td class='n'>{pct(m['precision'])}</td><td class='n'>{pct(m['recall'])}</td>"
         f"<td class='n'>{num(m['f1'], 3)}</td><td class='n'>{pct(m['flagged_rate'])}</td></tr>"
         for m in headline_rows(r)
     )
 
     wf_rows = "".join(
-        f"<tr><td>{v['name']}</td>"
+        f"<tr><td>{esc(v['name'])}</td>"
         f"<td class='n'>{num(v['roc_auc']['mean'])} ± {num(v['roc_auc']['std'])}</td>"
         f"<td class='n'>{num(v['pr_auc']['mean'])} ± {num(v['pr_auc']['std'])}</td>"
         f"<td class='n'>{num(v['brier']['mean'])}</td>"
@@ -352,7 +401,7 @@ def page(r: dict) -> str:
     )
 
     ablation_rows = "".join(
-        f"<tr><td>{model_by_key(r, k)['name']}</td>"
+        f"<tr><td>{esc(model_by_key(r, k)['name'])}</td>"
         f"<td class='n'>{'no' if k.endswith('nomacro') else 'yes'}</td>"
         f"<td class='n'>{num(model_by_key(r, k)['roc_auc'])}</td>"
         f"<td class='n'>{num(model_by_key(r, k)['pr_auc'])}</td>"
@@ -400,7 +449,7 @@ def page(r: dict) -> str:
   <div class="card accent">
     <div class="k">Holdout ROC-AUC</div>
     <div class="v">{num(best['roc_auc'])}</div>
-    <div class="s">{best['name']} · 95% CI {ci(best['roc_auc_ci'])}</div>
+    <div class="s">{esc(best['name'])} · 95% CI {ci(best['roc_auc_ci'])}</div>
   </div>
   <div class="card blue">
     <div class="k">Holdout PR-AUC</div>
@@ -420,12 +469,12 @@ def page(r: dict) -> str:
 </div>
 
 <h2>What was predicted, and from what</h2>
-<p><strong>{d['name']}</strong>, {d['rows']:,} rows x {d['columns']} columns, one row per
+<p><strong>{esc(d['name'])}</strong>, {d['rows']:,} rows x {d['columns']} columns, one row per
 outbound call. Target: <code>{d['target']}</code>; {pct(d['positive_rate'])} of all
 contacts say yes. Source: <a href="{d['source_url']}">UCI Machine Learning Repository</a>.
 The file is included unmodified, SHA-256 <code>{d['sha256'][:16]}…</code>.</p>
 <p>The file has no date column; rows are in contact order ({d['period']}). The
-split therefore follows row position, and the ordering is checked instead of assumed:
+split therefore follows row position. The check below is a consistency check, not a proof of row-level chronology:
 <code>nr.employed</code> takes {d['chronology_evidence']['distinct_nr_employed_values']} distinct values in exactly
 {d['chronology_evidence']['contiguous_nr_employed_blocks']} contiguous runs, so each value appears once, in one block.
 Months first appear in the order {months}.</p>
@@ -489,18 +538,17 @@ one that cannot leave the range it was trained on.</p>
 {ablation_rows}
 </tbody>
 </table>
-<p>The tree keeps the best precision at the top of the list but loses on ROC-AUC
-once the economy moves; the linear model extrapolates the macro trend and wins on
-ranking. Reporting one winner would hide that trade-off.</p>
+<p>{narrative(r)}</p>
 
 <div class="callout">
-  <strong>Calibration warning.</strong> The holdout subscription rate is
-  {pct(s['test_positive_rate'])}, against {pct(s['train_positive_rate'])} in training.
-  The ranking still works; the probabilities do not. Any deployment needs
-  recalibration on recent data before scores are used to size a campaign.
+  <strong>Calibration warning.</strong> Mean predicted probability on the holdout is
+  {pct(best['mean_prediction'])}; the observed subscription rate is {pct(s['test_positive_rate'])}
+  (training block: {pct(s['train_positive_rate'])}). The ranking still works; the
+  probabilities do not, and the cause is not attributed here. Any deployment needs
+  recalibration on a separate recent period before scores size a campaign.
 </div>
 
-<h2>Calibration of {best['name']}</h2>
+<h2>Calibration of {esc(best['name'])}</h2>
 <table>
 <thead><tr><th>Predicted bin</th><th class="n">Rows</th><th class="n">Mean prediction</th><th class="n">Observed rate</th></tr></thead>
 <tbody>

@@ -67,7 +67,7 @@ def chronological_split(
 
 
 def chronology_evidence(df: pd.DataFrame) -> dict:
-    """Facts that support (and falsify) the claim that rows are time ordered.
+    """Consistency check for the documented contact order, not a proof of it.
 
     `nr.employed` is a national macro series published quarterly. If the file
     were shuffled, the same value would reappear in scattered places. We count
@@ -90,9 +90,9 @@ def walk_forward_folds(
 ) -> list[tuple[pd.DataFrame, pd.DataFrame]]:
     """Expanding-window folds: each fold trains on everything before its test block.
 
-    The last fold's test block ends at the final row, so the folds cover the most
-    recent 60% of the file. A single holdout can be lucky or unlucky; the folds
-    show whether a result survives being moved along the timeline.
+    Pass only the development window (everything before the holdout). Building
+    the folds on the full file would train on rows the holdout reserved, which
+    would make the fold scores and the holdout scores overlap.
     """
     n = len(df)
     step = int(round(n * test_share))

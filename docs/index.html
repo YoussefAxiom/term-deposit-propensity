@@ -78,18 +78,18 @@ a:hover { text-decoration: underline; }
 <div class="cards">
   <div class="card accent">
     <div class="k">Holdout ROC-AUC</div>
-    <div class="v">0.7014</div>
-    <div class="s">Logistic regression, no macro features · 95% CI 0.6896 - 0.7140</div>
+    <div class="v">0.6899</div>
+    <div class="s">Logistic regression, no macro features · 95% CI 0.6453 - 0.7222</div>
   </div>
   <div class="card blue">
     <div class="k">Holdout PR-AUC</div>
-    <div class="v">0.4980</div>
-    <div class="s">95% CI 0.4781 - 0.5223</div>
+    <div class="v">0.4660</div>
+    <div class="s">95% CI 0.4241 - 0.5096</div>
   </div>
   <div class="card">
     <div class="k">Precision in the top 10%</div>
-    <div class="v">52.43%</div>
-    <div class="s">1.70x the 30.83% base rate</div>
+    <div class="v">48.18%</div>
+    <div class="s">1.56x the 30.83% base rate</div>
   </div>
   <div class="card warn">
     <div class="k">Base rate shift</div>
@@ -104,7 +104,7 @@ outbound call. Target: <code>y = did the client subscribe a term deposit</code>;
 contacts say yes. Source: <a href="https://archive.ics.uci.edu/dataset/222/bank+marketing">UCI Machine Learning Repository</a>.
 The file is included unmodified, SHA-256 <code>74adfc578bf77a7f…</code>.</p>
 <p>The file has no date column; rows are in contact order (May 2008 - Nov 2010 (UCI documentation)). The
-split therefore follows row position, and the ordering is checked instead of assumed:
+split therefore follows row position. The check below is a consistency check, not a proof of row-level chronology:
 <code>nr.employed</code> takes 11 distinct values in exactly
 11 contiguous runs, so each value appears once, in one block.
 Months first appear in the order may, jun, jul, aug, oct, nov, dec, mar, apr, sep.</p>
@@ -118,7 +118,7 @@ Months first appear in the order may, jun, jul, aug, oct, nov, dec, mar, apr, se
 <tr><td>Holdout (last 20%)</td><td class="n">8,238</td><td class="n">30.83%</td><td>final numbers, scored once</td></tr>
 </tbody>
 </table>
-<p class="note">F1-optimal threshold picked on the validation block; models then refit on train + validation. Highest validation roc-auc among non-leaky models.</p>
+<p class="note">F1-optimal threshold on the validation block, applied unchanged to the same model scored on the holdout (no refit). Highest validation roc-auc among the non-leaky, non-dummy models.</p>
 
 <h2>Leakage rule</h2>
 <p><code>duration</code> is the length of the last call: it exists only after the
@@ -130,7 +130,7 @@ feature would inflate the score.</p>
 <table>
 <thead><tr><th>Model</th><th class="n">ROC-AUC</th><th class="n">95% CI</th><th class="n">PR-AUC</th><th class="n">Brier</th><th class="n">P@top 10%</th><th class="n">Lift</th><th>ROC-AUC</th></tr></thead>
 <tbody>
-<tr><td>Dummy (training base rate)</td><td class='n'>0.5000</td><td class='n'>0.5000 - 0.5000</td><td class='n'>0.3083</td><td class='n'>0.2731</td><td class='n'>7.16%</td><td class='n'>0.23x</td><td><div class="bar"><span style="width:50.0%"></span></div></td></tr><tr><td>Logistic regression</td><td class='n'>0.7481</td><td class='n'>0.7366 - 0.7592</td><td class='n'>0.5284</td><td class='n'>0.1906</td><td class='n'>57.65%</td><td class='n'>1.87x</td><td><div class="bar"><span style="width:74.8%"></span></div></td></tr><tr class="best"><td>Logistic regression, no macro features</td><td class='n'>0.7014</td><td class='n'>0.6896 - 0.7140</td><td class='n'>0.4980</td><td class='n'>0.2218</td><td class='n'>52.43%</td><td class='n'>1.70x</td><td><div class="bar"><span style="width:70.1%"></span></div></td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.6583</td><td class='n'>0.6450 - 0.6717</td><td class='n'>0.4751</td><td class='n'>0.2494</td><td class='n'>64.44%</td><td class='n'>2.09x</td><td><div class="bar"><span style="width:65.8%"></span></div></td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.7044</td><td class='n'>0.6917 - 0.7167</td><td class='n'>0.5303</td><td class='n'>0.2137</td><td class='n'>62.86%</td><td class='n'>2.04x</td><td><div class="bar"><span style="width:70.4%"></span></div></td></tr><tr class='leaky'><td>Gradient boosting + call duration (leaky upper bound)</td><td class='n'>0.7969</td><td class='n'>0.7870 - 0.8060</td><td class='n'>0.5937</td><td class='n'>0.2456</td><td class='n'>67.72%</td><td class='n'>2.20x</td><td><div class="bar"><span style="width:79.7%"></span></div></td></tr>
+<tr><td>Dummy (training base rate)</td><td class='n'>0.5000</td><td class='n'>0.5000 - 0.5000</td><td class='n'>0.3083</td><td class='n'>0.2767</td><td class='n'>30.83%</td><td class='n'>1.00x</td><td><div class="bar"><span style="width:50.0%"></span></div></td></tr><tr><td>Logistic regression</td><td class='n'>0.6372</td><td class='n'>0.5882 - 0.6783</td><td class='n'>0.4275</td><td class='n'>0.2308</td><td class='n'>48.06%</td><td class='n'>1.56x</td><td><div class="bar"><span style="width:63.7%"></span></div></td></tr><tr class="best"><td>Logistic regression, no macro features</td><td class='n'>0.6899</td><td class='n'>0.6453 - 0.7222</td><td class='n'>0.4660</td><td class='n'>0.2498</td><td class='n'>48.18%</td><td class='n'>1.56x</td><td><div class="bar"><span style="width:69.0%"></span></div></td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.6512</td><td class='n'>0.6150 - 0.6760</td><td class='n'>0.4384</td><td class='n'>0.2486</td><td class='n'>50.49%</td><td class='n'>1.64x</td><td><div class="bar"><span style="width:65.1%"></span></div></td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.6602</td><td class='n'>0.6196 - 0.6871</td><td class='n'>0.4343</td><td class='n'>0.2572</td><td class='n'>48.18%</td><td class='n'>1.56x</td><td><div class="bar"><span style="width:66.0%"></span></div></td></tr><tr class='leaky'><td>Gradient boosting + call duration (leaky upper bound)</td><td class='n'>0.7978</td><td class='n'>0.7592 - 0.8303</td><td class='n'>0.5783</td><td class='n'>0.2388</td><td class='n'>64.68%</td><td class='n'>2.10x</td><td><div class="bar"><span style="width:79.8%"></span></div></td></tr>
 </tbody>
 </table>
 <p class="note">95% percentile bootstrap intervals over the 8,238 holdout rows,
@@ -141,7 +141,7 @@ block; the italic row uses the leaky feature and is not usable for targeting.</p
 <table>
 <thead><tr><th>Model</th><th class="n">Threshold</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">Flagged</th></tr></thead>
 <tbody>
-<tr><td>Dummy (training base rate)</td><td class='n'>0.057</td><td class='n'>30.83%</td><td class='n'>100.00%</td><td class='n'>0.471</td><td class='n'>100.00%</td></tr><tr><td>Logistic regression</td><td class='n'>0.118</td><td class='n'>44.90%</td><td class='n'>84.29%</td><td class='n'>0.586</td><td class='n'>57.88%</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>0.127</td><td class='n'>53.94%</td><td class='n'>53.62%</td><td class='n'>0.538</td><td class='n'>30.65%</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.109</td><td class='n'>56.12%</td><td class='n'>29.06%</td><td class='n'>0.383</td><td class='n'>15.96%</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.097</td><td class='n'>46.62%</td><td class='n'>63.82%</td><td class='n'>0.539</td><td class='n'>42.21%</td></tr>
+<tr><td>Dummy (training base rate)</td><td class='n'>0.057</td><td class='n'>30.83%</td><td class='n'>100.00%</td><td class='n'>0.471</td><td class='n'>100.00%</td></tr><tr><td>Logistic regression</td><td class='n'>0.118</td><td class='n'>43.85%</td><td class='n'>60.79%</td><td class='n'>0.509</td><td class='n'>42.74%</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>0.127</td><td class='n'>51.24%</td><td class='n'>30.12%</td><td class='n'>0.379</td><td class='n'>18.12%</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.101</td><td class='n'>46.94%</td><td class='n'>40.71%</td><td class='n'>0.436</td><td class='n'>26.74%</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.071</td><td class='n'>46.79%</td><td class='n'>29.53%</td><td class='n'>0.362</td><td class='n'>19.46%</td></tr>
 </tbody>
 </table>
 
@@ -151,12 +151,12 @@ before each test block and score the block that follows it.</p>
 <table>
 <thead><tr><th>Model</th><th class="n">ROC-AUC mean ± std</th><th class="n">PR-AUC mean ± std</th><th class="n">Brier</th><th class="n">P@top 10% mean ± std</th></tr></thead>
 <tbody>
-<tr><td>Dummy (training base rate)</td><td class='n'>0.5000 ± 0.0000</td><td class='n'>0.1592 ± 0.1313</td><td class='n'>0.1433</td><td class='n'>0.0740 ± 0.0223</td></tr><tr><td>Logistic regression</td><td class='n'>0.6217 ± 0.0764</td><td class='n'>0.2434 ± 0.1842</td><td class='n'>0.1146</td><td class='n'>0.2674 ± 0.1939</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>0.5829 ± 0.0810</td><td class='n'>0.2216 ± 0.1854</td><td class='n'>0.1246</td><td class='n'>0.2249 ± 0.1909</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.5383 ± 0.0714</td><td class='n'>0.2020 ± 0.1938</td><td class='n'>0.1325</td><td class='n'>0.2318 ± 0.2545</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.5729 ± 0.0864</td><td class='n'>0.2354 ± 0.2011</td><td class='n'>0.1212</td><td class='n'>0.2735 ± 0.2452</td></tr>
+<tr><td>Dummy (training base rate)</td><td class='n'>0.5000 ± 0.0000</td><td class='n'>0.0820 ± 0.0273</td><td class='n'>0.0764</td><td class='n'>0.0820 ± 0.0273</td></tr><tr><td>Logistic regression</td><td class='n'>0.5782 ± 0.0628</td><td class='n'>0.1404 ± 0.0757</td><td class='n'>0.0729</td><td class='n'>0.1619 ± 0.1019</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>0.5483 ± 0.0716</td><td class='n'>0.1082 ± 0.0691</td><td class='n'>0.0744</td><td class='n'>0.1073 ± 0.0810</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>0.5448 ± 0.0643</td><td class='n'>0.1074 ± 0.0587</td><td class='n'>0.0744</td><td class='n'>0.1255 ± 0.0694</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>0.5425 ± 0.0581</td><td class='n'>0.1022 ± 0.0532</td><td class='n'>0.0747</td><td class='n'>0.1078 ± 0.0575</td></tr>
 </tbody>
 </table>
-<p class="note">Per-fold subscription rates: fold 1 = 5.78%, fold 2 = 8.81%, fold 3 = 10.63%, fold 4 = 38.46%. The spread is the story: the
-same model that reaches 0.7014 on the final holdout averages
-0.5829 across folds.</p>
+<p class="note">Per-fold subscription rates: fold 1 = 6.52%, fold 2 = 5.67%, fold 3 = 7.87%, fold 4 = 12.73%. The spread is the story: the
+same model that reaches 0.6899 on the final holdout averages
+0.5483 across folds.</p>
 
 <h2>What the macro features do</h2>
 <p>Five columns describe the national economy on the contact date. They move
@@ -165,31 +165,30 @@ one that cannot leave the range it was trained on.</p>
 <table>
 <thead><tr><th>Model</th><th class="n">Macro features</th><th class="n">ROC-AUC</th><th class="n">PR-AUC</th><th class="n">P@top 10%</th></tr></thead>
 <tbody>
-<tr><td>Logistic regression</td><td class='n'>yes</td><td class='n'>0.7481</td><td class='n'>0.5284</td><td class='n'>57.65%</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>no</td><td class='n'>0.7014</td><td class='n'>0.4980</td><td class='n'>52.43%</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>yes</td><td class='n'>0.6583</td><td class='n'>0.4751</td><td class='n'>64.44%</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>no</td><td class='n'>0.7044</td><td class='n'>0.5303</td><td class='n'>62.86%</td></tr>
+<tr><td>Logistic regression</td><td class='n'>yes</td><td class='n'>0.6372</td><td class='n'>0.4275</td><td class='n'>48.06%</td></tr><tr><td>Logistic regression, no macro features</td><td class='n'>no</td><td class='n'>0.6899</td><td class='n'>0.4660</td><td class='n'>48.18%</td></tr><tr><td>Gradient boosting (all features)</td><td class='n'>yes</td><td class='n'>0.6512</td><td class='n'>0.4384</td><td class='n'>50.49%</td></tr><tr><td>Gradient boosting, no macro features</td><td class='n'>no</td><td class='n'>0.6602</td><td class='n'>0.4343</td><td class='n'>48.18%</td></tr>
 </tbody>
 </table>
-<p>The tree keeps the best precision at the top of the list but loses on ROC-AUC
-once the economy moves; the linear model extrapolates the macro trend and wins on
-ranking. Reporting one winner would hide that trade-off.</p>
+<p>The ranking winner and the top-of-list winner are different models: Logistic regression, no macro features leads on ROC-AUC (0.6899), while Gradient boosting (all features) puts the most positives in the top 10% (50.49% against 48.18%). Which one matters depends on whether the campaign is scored by ranking quality or by a fixed daily call budget.</p>
 
 <div class="callout">
-  <strong>Calibration warning.</strong> The holdout subscription rate is
-  30.83%, against 5.65% in training.
-  The ranking still works; the probabilities do not. Any deployment needs
-  recalibration on recent data before scores are used to size a campaign.
+  <strong>Calibration warning.</strong> Mean predicted probability on the holdout is
+  11.32%; the observed subscription rate is 30.83%
+  (training block: 5.65%). The ranking still works; the
+  probabilities do not, and the cause is not attributed here. Any deployment needs
+  recalibration on a separate recent period before scores size a campaign.
 </div>
 
 <h2>Calibration of Logistic regression, no macro features</h2>
 <table>
 <thead><tr><th>Predicted bin</th><th class="n">Rows</th><th class="n">Mean prediction</th><th class="n">Observed rate</th></tr></thead>
 <tbody>
-<tr><td>0.0-0.1</td><td class='n'>5,289</td><td class='n'>5.82%</td><td class='n'>19.47%</td></tr><tr><td>0.1-0.2</td><td class='n'>963</td><td class='n'>13.89%</td><td class='n'>39.67%</td></tr><tr><td>0.2-0.3</td><td class='n'>580</td><td class='n'>25.03%</td><td class='n'>59.83%</td></tr><tr><td>0.3-0.4</td><td class='n'>329</td><td class='n'>34.41%</td><td class='n'>61.09%</td></tr><tr><td>0.4-0.5</td><td class='n'>212</td><td class='n'>44.92%</td><td class='n'>59.43%</td></tr><tr><td>0.5-0.6</td><td class='n'>223</td><td class='n'>54.33%</td><td class='n'>52.47%</td></tr><tr><td>0.6-0.7</td><td class='n'>223</td><td class='n'>65.62%</td><td class='n'>43.50%</td></tr><tr><td>0.7-0.8</td><td class='n'>196</td><td class='n'>74.56%</td><td class='n'>46.94%</td></tr><tr><td>0.8-0.9</td><td class='n'>103</td><td class='n'>84.21%</td><td class='n'>64.08%</td></tr><tr><td>0.9-1.0</td><td class='n'>120</td><td class='n'>92.70%</td><td class='n'>68.33%</td></tr>
+<tr><td>0.0-0.1</td><td class='n'>6,317</td><td class='n'>4.50%</td><td class='n'>24.71%</td></tr><tr><td>0.1-0.2</td><td class='n'>864</td><td class='n'>13.26%</td><td class='n'>52.08%</td></tr><tr><td>0.2-0.3</td><td class='n'>188</td><td class='n'>23.99%</td><td class='n'>60.11%</td></tr><tr><td>0.3-0.4</td><td class='n'>120</td><td class='n'>35.25%</td><td class='n'>46.67%</td></tr><tr><td>0.4-0.5</td><td class='n'>162</td><td class='n'>44.88%</td><td class='n'>49.38%</td></tr><tr><td>0.5-0.6</td><td class='n'>214</td><td class='n'>55.38%</td><td class='n'>42.52%</td></tr><tr><td>0.6-0.7</td><td class='n'>245</td><td class='n'>64.43%</td><td class='n'>46.53%</td></tr><tr><td>0.7-0.8</td><td class='n'>115</td><td class='n'>74.70%</td><td class='n'>55.65%</td></tr><tr><td>0.8-0.9</td><td class='n'>13</td><td class='n'>83.63%</td><td class='n'>84.62%</td></tr><tr><td>0.9-1.0</td><td class='n'>0</td><td class='n'>-</td><td class='n'>-</td></tr>
 </tbody>
 </table>
 
 <h2>Reproduce</h2>
 <p><code>python -m src.train</code> rebuilds <code>reports/results.json</code> in about
-36.6s; <code>python -m src.build_report</code> regenerates this page and the
+27.6s; <code>python -m src.build_report</code> regenerates this page and the
 README from it. The test suite re-renders both and fails on any character that
 differs, so the two documents cannot disagree. CI runs it on every push.</p>
 

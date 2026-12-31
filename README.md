@@ -7,17 +7,16 @@ documented leakage rule, a dummy baseline, four candidate models, an
 expanding-window check along the timeline, and every number below generated
 from [`reports/results.json`](reports/results.json). Live report: https://youssefaxiom.github.io/term-deposit-propensity/
 
-Results generated on 2026-12-31 with scikit-learn 1.7.2, numpy 2.2.6, pandas 2.3.3, Python 3.10.12. Full training run: 36.6s on one CPU.
+Results generated on 2026-12-31 with scikit-learn 1.7.2, numpy 2.2.6, pandas 2.3.3, Python 3.10.12. Full training run: 27.6s on one CPU.
 
 ## Headline
 
 - Holdout is the **last 20% of contacts** (8,238 rows), never used for fitting or tuning.
 - Best model by validation ROC-AUC: **Logistic regression, no macro features**.
-- On the holdout it reaches ROC-AUC **0.7014** (95% CI 0.6896 - 0.7140) and PR-AUC **0.4980** (95% CI 0.4781 - 0.5223), against a dummy baseline at ROC-AUC 0.5000.
-- Calling the top 10% of scored clients first yields precision **52.43%** (1.70x the holdout base rate of 30.83%).
-- The model with the best holdout ROC-AUC is a different one: **Logistic regression** at 0.7481. Choosing between them on a 3,295-row validation block is noisy, which is what the folds below are for.
-- Across four expanding-window folds the same model averages ROC-AUC 0.5829 (std 0.0810) - see the drift note.
-- The subscription rate jumps from 5.65% in the training block to 30.83% in the holdout, so the probabilities are badly calibrated even where the ranking is good.
+- On the holdout it reaches ROC-AUC **0.6899** (95% CI 0.6453 - 0.7222) and PR-AUC **0.4660** (95% CI 0.4241 - 0.5096), against a dummy baseline at ROC-AUC 0.5000.
+- Calling the top 10% of scored clients first yields precision **48.18%** (1.56x the holdout base rate of 30.83%).
+- Across four expanding-window folds the same model averages ROC-AUC 0.5483 (std 0.0716) - see the drift note.
+- The subscription rate is 5.65% in the training block and 30.83% in the holdout; the probabilities are badly calibrated even where the ranking works (see the calibration table).
 
 ## Dataset
 
@@ -25,9 +24,9 @@ Results generated on 2026-12-31 with scikit-learn 1.7.2, numpy 2.2.6, pandas 2.3
 - Source: https://archive.ics.uci.edu/dataset/222/bank+marketing (file `bank-additional-full.csv`, SHA-256 `74adfc578bf77a7ff4bb1ba4a9f8709d9e3c6907342959c2c8416847e0afb4d8`).
 - Target: `y = did the client subscribe a term deposit`. Positive rate over the whole file: 11.27%.
 - Period: May 2008 - Nov 2010 (UCI documentation); rows are in contact order.
-- The file carries no date column. Row order *is* the time order, so the
-  split is made on row position and the ordering is checked rather than
-  assumed: the macro series `nr.employed` has 11 distinct values and exactly 11 contiguous runs, i.e. each
+- The file carries no date column. Row order is the time order per the UCI
+  documentation, so the split follows row position. The check below is a
+  consistency check, not a proof of row-level chronology: the macro series `nr.employed` has 11 distinct values and exactly 11 contiguous runs, i.e. each
   value appears once, in one block. Shuffled rows would scatter them.
 - Months appear in this first-seen order: may, jun, jul, aug, oct, nov, dec, mar, apr, sep.
 
@@ -39,9 +38,17 @@ Results generated on 2026-12-31 with scikit-learn 1.7.2, numpy 2.2.6, pandas 2.3
 | Validation (last 10% of the training block) | 3,295 | 12.87% | decision threshold and model choice only |
 | Holdout (last 20%) | 8,238 | 30.83% | final numbers, scored once |
 
-- F1-optimal threshold picked on the validation block; models then refit on train + validation.
-- Highest validation ROC-AUC among non-leaky models.
+- F1-optimal threshold on the validation block, applied unchanged to the same model scored on the holdout (no refit).
+- Highest validation ROC-AUC among the non-leaky, non-dummy models.
 - Four expanding-window folds (4 folds, 15% test blocks) repeat the comparison along the timeline.
+
+## Prediction-time contract
+
+The decision being modelled is *whom to call next*. Every feature is known
+before the call is placed: client attributes, the previous campaign outcome,
+the contact number within this campaign, the scheduled channel and slot, and
+macro series published before the contact. `duration` (call length) and the
+outcome are known only afterwards and are excluded.
 
 ## Leakage rule
 
@@ -54,12 +61,12 @@ price of getting that rule wrong.
 
 | Model | ROC-AUC (95% CI) | PR-AUC (95% CI) | Brier | Precision@top 10% | Lift@top 10% |
 | --- | --- | --- | ---: | ---: | ---: |
-| Dummy (training base rate) | 0.5000 (0.5000 - 0.5000) | 0.3083 (0.2989 - 0.3186) | 0.2731 | 7.16% | 0.23x |
-| Logistic regression | 0.7481 (0.7366 - 0.7592) | 0.5284 (0.5076 - 0.5510) | 0.1906 | 57.65% | 1.87x |
-| Logistic regression, no macro features | 0.7014 (0.6896 - 0.7140) | 0.4980 (0.4781 - 0.5223) | 0.2218 | 52.43% | 1.70x |
-| Gradient boosting (all features) | 0.6583 (0.6450 - 0.6717) | 0.4751 (0.4546 - 0.4971) | 0.2494 | 64.44% | 2.09x |
-| Gradient boosting, no macro features | 0.7044 (0.6917 - 0.7167) | 0.5303 (0.5091 - 0.5523) | 0.2137 | 62.86% | 2.04x |
-| *Gradient boosting + call duration (leaky upper bound)* | *0.7969* | *0.5937* | *0.2456* | *67.72%* | *2.20x* |
+| Dummy (training base rate) | 0.5000 (0.5000 - 0.5000) | 0.3083 (0.2533 - 0.3639) | 0.2767 | 30.83% | 1.00x |
+| Logistic regression | 0.6372 (0.5882 - 0.6783) | 0.4275 (0.3881 - 0.4635) | 0.2308 | 48.06% | 1.56x |
+| Logistic regression, no macro features | 0.6899 (0.6453 - 0.7222) | 0.4660 (0.4241 - 0.5096) | 0.2498 | 48.18% | 1.56x |
+| Gradient boosting (all features) | 0.6512 (0.6150 - 0.6760) | 0.4384 (0.3852 - 0.4887) | 0.2486 | 50.49% | 1.64x |
+| Gradient boosting, no macro features | 0.6602 (0.6196 - 0.6871) | 0.4343 (0.3810 - 0.4819) | 0.2572 | 48.18% | 1.56x |
+| *Gradient boosting + call duration (leaky upper bound)* | *0.7978* | *0.5783* | *0.2388* | *64.68%* | *2.10x* |
 
 Intervals are 95% percentile bootstrap intervals over the holdout rows
 (1,000 resamples, seed 0). The italic row is the leaky upper bound and is
@@ -70,22 +77,27 @@ not a usable model.
 | Model | Threshold | Precision | Recall | F1 | Share of clients flagged |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Dummy (training base rate) | 0.057 | 30.83% | 100.00% | 0.471 | 100.00% |
-| Logistic regression | 0.118 | 44.90% | 84.29% | 0.586 | 57.88% |
-| Logistic regression, no macro features | 0.127 | 53.94% | 53.62% | 0.538 | 30.65% |
-| Gradient boosting (all features) | 0.109 | 56.12% | 29.06% | 0.383 | 15.96% |
-| Gradient boosting, no macro features | 0.097 | 46.62% | 63.82% | 0.539 | 42.21% |
+| Logistic regression | 0.118 | 43.85% | 60.79% | 0.509 | 42.74% |
+| Logistic regression, no macro features | 0.127 | 51.24% | 30.12% | 0.379 | 18.12% |
+| Gradient boosting (all features) | 0.101 | 46.94% | 40.71% | 0.436 | 26.74% |
+| Gradient boosting, no macro features | 0.071 | 46.79% | 29.53% | 0.362 | 19.46% |
 
 ### Expanding-window check (4 folds)
 
 | Model | ROC-AUC mean ± std | PR-AUC mean ± std | Brier mean | Precision@top 10% mean ± std |
 | --- | --- | --- | ---: | --- |
-| Dummy (training base rate) | 0.5000 ± 0.0000 | 0.1592 ± 0.1313 | 0.1433 | 0.0740 ± 0.0223 |
-| Logistic regression | 0.6217 ± 0.0764 | 0.2434 ± 0.1842 | 0.1146 | 0.2674 ± 0.1939 |
-| Logistic regression, no macro features | 0.5829 ± 0.0810 | 0.2216 ± 0.1854 | 0.1246 | 0.2249 ± 0.1909 |
-| Gradient boosting (all features) | 0.5383 ± 0.0714 | 0.2020 ± 0.1938 | 0.1325 | 0.2318 ± 0.2545 |
-| Gradient boosting, no macro features | 0.5729 ± 0.0864 | 0.2354 ± 0.2011 | 0.1212 | 0.2735 ± 0.2452 |
+| Dummy (training base rate) | 0.5000 ± 0.0000 | 0.0820 ± 0.0273 | 0.0764 | 0.0820 ± 0.0273 |
+| Logistic regression | 0.5782 ± 0.0628 | 0.1404 ± 0.0757 | 0.0729 | 0.1619 ± 0.1019 |
+| Logistic regression, no macro features | 0.5483 ± 0.0716 | 0.1082 ± 0.0691 | 0.0744 | 0.1073 ± 0.0810 |
+| Gradient boosting (all features) | 0.5448 ± 0.0643 | 0.1074 ± 0.0587 | 0.0744 | 0.1255 ± 0.0694 |
+| Gradient boosting, no macro features | 0.5425 ± 0.0581 | 0.1022 ± 0.0532 | 0.0747 | 0.1078 ± 0.0575 |
 
-Per-fold subscription rates: fold 1 = 5.78%, fold 2 = 8.81%, fold 3 = 10.63%, fold 4 = 38.46%.
+Per-fold subscription rates: fold 1 = 6.52%, fold 2 = 5.67%, fold 3 = 7.87%, fold 4 = 12.73%.
+
+Best model in each fold by ROC-AUC: fold 1 = Logistic regression, fold 2 = Gradient boosting, no macro features, fold 3 = Logistic regression, fold 4 = Logistic regression, no macro features.
+The folds compare fixed specifications; they do not re-run model selection,
+so they show how stable each model is across periods, not how reliable the
+selection rule is.
 
 ### What the macro features do
 
@@ -95,35 +107,33 @@ help a model that can extrapolate a trend and hurt one that cannot:
 
 | Model | Macro features | ROC-AUC | PR-AUC | Precision@top 10% |
 | --- | --- | ---: | ---: | ---: |
-| Logistic regression | yes | 0.7481 | 0.5284 | 57.65% |
-| Logistic regression, no macro features | no | 0.7014 | 0.4980 | 52.43% |
-| Gradient boosting (all features) | yes | 0.6583 | 0.4751 | 64.44% |
-| Gradient boosting, no macro features | no | 0.7044 | 0.5303 | 62.86% |
+| Logistic regression | yes | 0.6372 | 0.4275 | 48.06% |
+| Logistic regression, no macro features | no | 0.6899 | 0.4660 | 48.18% |
+| Gradient boosting (all features) | yes | 0.6512 | 0.4384 | 50.49% |
+| Gradient boosting, no macro features | no | 0.6602 | 0.4343 | 48.18% |
 
-A tree can only split on thresholds it has seen, so in the holdout - a
-different economic regime - it loses to the linear model on ROC-AUC, while
-keeping the best precision at the top of the list. That trade-off, not a
-single winner, is the honest reading of this table.
+The ranking winner and the top-of-list winner are different models: Logistic regression, no macro features leads on ROC-AUC (0.6899), while Gradient boosting (all features) puts the most positives in the top 10% (50.49% against 48.18%). Which one matters depends on whether the campaign is scored by ranking quality or by a fixed daily call budget.
 
 ## Calibration of Logistic regression, no macro features
 
 | Predicted probability bin | Rows | Mean prediction | Observed rate |
 | --- | ---: | ---: | ---: |
-| 0.0-0.1 | 5,289 | 5.82% | 19.47% |
-| 0.1-0.2 | 963 | 13.89% | 39.67% |
-| 0.2-0.3 | 580 | 25.03% | 59.83% |
-| 0.3-0.4 | 329 | 34.41% | 61.09% |
-| 0.4-0.5 | 212 | 44.92% | 59.43% |
-| 0.5-0.6 | 223 | 54.33% | 52.47% |
-| 0.6-0.7 | 223 | 65.62% | 43.50% |
-| 0.7-0.8 | 196 | 74.56% | 46.94% |
-| 0.8-0.9 | 103 | 84.21% | 64.08% |
-| 0.9-1.0 | 120 | 92.70% | 68.33% |
+| 0.0-0.1 | 6,317 | 4.50% | 24.71% |
+| 0.1-0.2 | 864 | 13.26% | 52.08% |
+| 0.2-0.3 | 188 | 23.99% | 60.11% |
+| 0.3-0.4 | 120 | 35.25% | 46.67% |
+| 0.4-0.5 | 162 | 44.88% | 49.38% |
+| 0.5-0.6 | 214 | 55.38% | 42.52% |
+| 0.6-0.7 | 245 | 64.43% | 46.53% |
+| 0.7-0.8 | 115 | 74.70% | 55.65% |
+| 0.8-0.9 | 13 | 83.63% | 84.62% |
+| 0.9-1.0 | 0 | - | - |
 
-Observed rates sit far above the predictions because the holdout subscription
-rate (30.83%) is much higher than the training rate (5.65%). Brier score for this model: 0.2218.
-A deployed version would need a recalibration step on recent data before its
-probabilities were used to size a campaign.
+Mean predicted probability on the holdout: 11.32%; observed subscription rate: 30.83%. Brier score: 0.2498.
+The gap between those two numbers is the calibration error, reported as
+observed. The table above shows it row by row; the cause is not attributed
+here, and a deployed model would need a recalibration step fitted on a
+separate recent period before its probabilities sized a campaign.
 
 ## Reproduce
 
@@ -161,7 +171,16 @@ docs/index.html                 live report published with GitHub Pages
 - Hyperparameters were set once and not tuned on the holdout; a tuning pass
   would need its own inner time split.
 - The four folds are small (6,178 rows each) and their base rates swing from
-  5.78% to 38.46%; the means carry that variance.
+  6.52% to 12.73%; the means carry that variance.
+
+## Review and security
+
+- [`REVIEW.md`](REVIEW.md) records an independent code review by a different
+  model: 21 findings, each fixed or explicitly left open, and what changed in
+  the numbers because of it.
+- [`SECURITY.md`](SECURITY.md) records the pre-publish gate: dependency audit,
+  static analysis, CodeQL, secret scan, and why there is no input-validation or
+  authentication surface to review.
 
 ## Data licence
 

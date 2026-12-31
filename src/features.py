@@ -8,10 +8,23 @@ documented upper bound a real campaign could never reach.
 The five macro columns (`MACRO`) describe the national economy on the contact
 date. They are the only features that move monotonically with time, which
 matters when the test block sits in a different economic regime.
+
+Prediction-time contract
+------------------------
+The decision point modelled here is "whom should the call centre contact in the
+next batch". Everything in `FEATURES` is known before the call is placed:
+client attributes, the previous campaign outcome, the number of contacts made so
+far in this campaign (`campaign` counts the current contact, so it is read as
+"contact number n of this campaign"), the channel and calendar slot of the
+scheduled contact, and the macro series published before the contact.
+`duration`, `y` and anything derived from the call outcome are not available at
+that moment and are excluded.
 """
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
@@ -95,8 +108,8 @@ def tree_preprocessor(columns: list[str]) -> ColumnTransformer:
                 "cat",
                 OrdinalEncoder(
                     handle_unknown="use_encoded_value",
-                    unknown_value=-1,
-                    encoded_missing_value=-1,
+                    unknown_value=np.nan,
+                    encoded_missing_value=np.nan,
                 ),
                 categorical,
             ),
@@ -105,11 +118,26 @@ def tree_preprocessor(columns: list[str]) -> ColumnTransformer:
     )
 
 
+def categorical_mask(columns: list[str]) -> np.ndarray:
+    """Boolean mask over the transformed columns, marking the categorical ones.
+
+    Numeric columns come first in both preprocessors, so the mask is
+    [False] * len(numeric) + [True] * len(categorical).
+    """
+    numeric, categorical = _split_columns(columns)
+    return np.array([False] * len(numeric) + [True] * len(categorical))
+
+
 def make_pipeline(estimator, kind: str, columns: list[str]) -> Pipeline:
     if kind == "linear":
         pre = linear_preprocessor(columns)
     elif kind == "tree":
         pre = tree_preprocessor(columns)
+        if hasattr(estimator, "categorical_features"):
+            # Without this the tree would treat the ordinal codes as a numeric
+            # ordering, which is arbitrary and handicaps the tree models.
+            estimator = clone(estimator)
+            estimator.set_params(categorical_features=categorical_mask(columns))
     else:
         raise ValueError(f"unknown pipeline kind: {kind}")
     return Pipeline([("prep", pre), ("model", estimator)])

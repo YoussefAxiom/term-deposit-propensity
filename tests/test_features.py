@@ -32,11 +32,19 @@ def test_model_matrix_keeps_exactly_the_declared_columns(df):
     assert "was_contacted_before" in X.columns
 
 
-def test_derived_flag_marks_previous_contacts(df):
-    X = F.model_matrix(df.head(500), F.engineered_features())
-    raw = df.head(500)
-    expected = (raw["pdays"] != 999).astype(int)
-    assert (X["was_contacted_before"] == expected).all()
+def test_derived_flag_on_an_explicit_fixture():
+    """Hand-written fixture: 999 is the 'never contacted' sentinel, nothing else."""
+    fixture = pd.DataFrame(
+        {
+            "pdays": [999, 0, 6, 999, 27],
+            "y": ["no", "no", "yes", "no", "no"],
+        }
+    )
+    for col in F.NUMERIC + F.CATEGORICAL:
+        if col not in fixture.columns:
+            fixture[col] = 0 if col in F.NUMERIC else "unknown"
+    X = F.model_matrix(fixture, F.engineered_features())
+    assert X["was_contacted_before"].tolist() == [0, 1, 1, 0, 1]
 
 
 def test_duration_changes_the_pipeline_output(df):

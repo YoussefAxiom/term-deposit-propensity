@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
+import pytest
+
 from src.metrics import (
     best_f1_threshold,
     bootstrap_ci,
@@ -63,3 +65,42 @@ def test_calibration_table_is_complete_and_counts_add_up():
     rows = calibration_table(y, scores, n_bins=10)
     assert len(rows) == 10
     assert sum(r["n"] for r in rows) == len(y)
+
+
+def test_tied_scores_are_split_fractionally_not_by_row_order():
+    """A constant-score model must score exactly the base rate, whatever the order."""
+    y = np.array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    scores = np.full(10, 0.3)
+    m = top_k_metrics(y, scores, fraction=0.2)
+    assert m["precision_at_k"] == pytest.approx(0.1)  # == base rate, not 0.5
+    # and the same result for the reversed order
+    assert top_k_metrics(y[::-1], scores, fraction=0.2)["precision_at_k"] == pytest.approx(0.1)
+
+
+def test_bootstrap_rejects_an_unknown_metric():
+    y = np.array([1, 0, 1, 0])
+    scores = np.array([0.9, 0.2, 0.7, 0.1])
+    with pytest.raises(ValueError):
+        bootstrap_ci(y, scores, "auc_typo", n_boot=10)
+
+
+def test_top_k_rejects_bad_input():
+    y = np.array([1, 0])
+    scores = np.array([0.9, 0.2])
+    with pytest.raises(ValueError):
+        top_k_metrics(y, scores, fraction=0.0)
+    with pytest.raises(ValueError):
+        top_k_metrics(y, scores, fraction=1.5)
+    with pytest.raises(ValueError):
+        top_k_metrics(np.array([1]), np.array([0.1, 0.2]))
+    with pytest.raises(ValueError):
+        top_k_metrics(y, np.array([0.9, np.nan]))
+    with pytest.raises(ValueError):
+        top_k_metrics(np.array([1, 2]), scores)
+
+
+def test_threshold_uses_actual_scores_not_a_rounded_grid():
+    y = np.array([1, 0, 1, 0, 1, 0])
+    scores = np.array([0.10001, 0.10002, 0.50003, 0.50004, 0.90005, 0.90006])
+    t = best_f1_threshold(y, scores)
+    assert t in set(scores.tolist())  # a real observed score, not 0.5000

@@ -5,6 +5,8 @@ import json
 
 import pytest
 
+import json
+
 from src import build_report
 from src.data import load_raw
 
@@ -49,10 +51,36 @@ def test_every_model_row_is_complete(results):
         assert m["top_capacity"]["precision_at_k"] >= 0
 
 
-def test_best_model_exists_and_is_not_the_leaky_one(results):
+def test_best_model_follows_the_documented_rule(results):
+    """best_model must be the argmax of validation ROC-AUC over eligible models."""
     keys = {m["key"]: m for m in results["models"]}
     assert results["best_model"] in keys
-    assert keys[results["best_model"]]["group"] != "leakage"
+    eligible = [m for m in results["models"] if m["group"] not in ("leakage", "baseline")]
+    expected = max(eligible, key=lambda m: m["validation_roc_auc"])["key"]
+    assert results["best_model"] == expected
+
+
+def test_narrative_follows_the_numbers(results):
+    """Reversing the ranking must reverse the sentence the renderer writes."""
+    ranked = [m for m in results["models"] if m["group"] not in ("baseline", "leakage")]
+    top_roc = max(ranked, key=lambda m: m["roc_auc"])["key"]
+    top_pk = max(ranked, key=lambda m: m["top_capacity"]["precision_at_k"])["key"]
+    text = build_report.narrative(results)
+    if top_roc == top_pk:
+        assert "leads on both measures" in text
+    else:
+        assert "different models" in text
+
+    # flip the precision numbers and the sentence has to flip with them
+    flipped = json.loads(json.dumps(results))
+    for m in flipped["models"]:
+        m["top_capacity"]["precision_at_k"] = 1.0 if m["key"] == top_roc else 0.0
+    assert "leads on both measures" in build_report.narrative(flipped)
+
+
+def test_zero_metric_renders_a_zero_width_bar():
+    assert "width:0.0%" in build_report._bar(0.0)
+    assert "width:100.0%" in build_report._bar(1.0)
 
 
 def test_walk_forward_covers_every_model(results):

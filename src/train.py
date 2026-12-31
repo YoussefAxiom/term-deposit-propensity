@@ -6,11 +6,12 @@ Evaluation design
 -----------------
 * The file is in contact order, so every split is chronological: nothing from
   the future ever reaches the training block.
-* The last 20% of rows is the holdout, touched once for the final numbers.
-* The last 10% of the training block is a validation block used only to pick
-  the decision threshold and to choose the best model.
-* Four expanding-window folds repeat the comparison along the timeline so the
-  holdout result is not a single lucky window.
+* Development window = first 80% of rows. Inside it, the last 10% is a
+  validation block used only to pick the decision threshold and the model.
+* The final 20% is the holdout: no model ever trains on it, and it is scored
+  once, by a model fitted on the development window only.
+* Four expanding-window folds are built *inside the development window*, so
+  they measure the same thing the holdout measures without touching it.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import json
 import platform
 import time
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -47,7 +49,8 @@ from src.metrics import (
     top_k_metrics,
 )
 
-RESULTS_PATH = "reports/results.json"
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS_PATH = ROOT / "reports" / "results.json"
 CAPACITY_FRACTION = 0.10
 N_FOLDS = 4
 
@@ -84,7 +87,7 @@ def build_models() -> list[dict]:
             "estimator": LogisticRegression(max_iter=2000, C=0.5, solver="lbfgs"),
             "columns": all_features,
             "group": "linear",
-            "notes": "One-hot categoricals, standardised numerics, macro features included. Extrapolates a linear trend.",
+            "notes": "One-hot categoricals, standardised numerics, macro features included.",
         },
         {
             "key": "logreg_nomacro",
@@ -102,7 +105,7 @@ def build_models() -> list[dict]:
             "estimator": _hgb(),
             "columns": all_features,
             "group": "tree",
-            "notes": "Ordinal-encoded categoricals, fixed seed. Trees cannot extrapolate past the macro values they saw.",
+            "notes": "Categorical columns declared to the model as categorical, not as ordinal codes.",
         },
         {
             "key": "histgb_nomacro",
@@ -111,7 +114,7 @@ def build_models() -> list[dict]:
             "estimator": _hgb(),
             "columns": no_macro,
             "group": "tree",
-            "notes": "Drops the macro columns so the tree ranks on customer and campaign behaviour only.",
+            "notes": "Drops the macro columns so the tree ranks on client and campaign behaviour only.",
         },
         {
             "key": "histgb_duration",
@@ -129,24 +132,28 @@ def _xy(df: pd.DataFrame, columns: list[str]) -> tuple[pd.DataFrame, pd.Series]:
     return F.model_matrix(df, columns), (df["y"] == POSITIVE).astype(int)
 
 
-def evaluate_holdout(spec: dict, train: pd.DataFrame, val: pd.DataFrame, test: pd.DataFrame) -> dict:
+def _fit(spec: dict, train: pd.DataFrame):
     cols = spec["columns"]
-    Xtr, ytr = _xy(train, cols)
-    Xval, yval = _xy(val, cols)
-    Xte, yte = _xy(test, cols)
+    X, y = _xy(train, cols)
+    pipe = F.make_pipeline(spec["estimator"], spec["kind"], cols)
+    pipe.fit(X, y)
+    return pipe
 
-    # 1) fit on train, use the validation block for the threshold and for model choice
-    probe = F.make_pipeline(spec["estimator"], spec["kind"], cols)
-    probe.fit(Xtr, ytr)
-    val_scores = probe.predict_proba(Xval)[:, 1]
-    threshold = best_f1_threshold(yval.to_numpy(), val_scores)
 
-    # 2) refit on all pre-test rows, score the holdout once
-    final = F.make_pipeline(spec["estimator"], spec["kind"], cols)
-    final.fit(pd.concat([Xtr, Xval]), pd.concat([ytr, yval]))
-    scores = final.predict_proba(Xte)[:, 1]
+def evaluate_holdout(spec: dict, train: pd.DataFrame, val: pd.DataFrame, test: pd.DataFrame) -> dict:
+    """One model fitted on the training block, threshold from validation, scored on the holdout.
 
-    y_true = yte.to_numpy()
+    The model that produces the threshold is the model that is scored: no refit
+    on validation rows, so the threshold and the probabilities belong together.
+    """
+    cols = spec["columns"]
+    pipe = _fit(spec, train)
+    val_scores = pipe.predict_proba(F.model_matrix(val, cols))[:, 1]
+    threshold = best_f1_threshold((val["y"] == POSITIVE).astype(int).to_numpy(), val_scores)
+
+    test_scores = pipe.predict_proba(F.model_matrix(test, cols))[:, 1]
+    y_true = (test["y"] == POSITIVE).astype(int).to_numpy()
+
     row = {
         "key": spec["key"],
         "name": spec["name"],
@@ -155,30 +162,23 @@ def evaluate_holdout(spec: dict, train: pd.DataFrame, val: pd.DataFrame, test: p
         "n_features": len(cols),
         "uses_duration": "duration" in cols,
         "validation_roc_auc": float(
-            __import__("sklearn.metrics", fromlist=["roc_auc_score"]).roc_auc_score(yval, val_scores)
-        ),
-        "validation_pr_auc": float(
-            __import__("sklearn.metrics", fromlist=["average_precision_score"]).average_precision_score(
-                yval, val_scores
+            __import__("sklearn.metrics", fromlist=["roc_auc_score"]).roc_auc_score(
+                (val["y"] == POSITIVE).astype(int), val_scores
             )
         ),
     }
-    row.update(headline(y_true, scores))
-    row["pr_auc_ci"] = list(bootstrap_ci(y_true, scores, "pr_auc"))
-    row["roc_auc_ci"] = list(bootstrap_ci(y_true, scores, "roc_auc"))
-    row["top_capacity"] = top_k_metrics(y_true, scores, CAPACITY_FRACTION)
-    row.update(threshold_metrics(y_true, scores, threshold))
-    return {"row": row, "scores": scores, "y_true": y_true}
+    row.update(headline(y_true, test_scores))
+    row["pr_auc_ci"] = list(bootstrap_ci(y_true, test_scores, "pr_auc"))
+    row["roc_auc_ci"] = list(bootstrap_ci(y_true, test_scores, "roc_auc"))
+    row["top_capacity"] = top_k_metrics(y_true, test_scores, CAPACITY_FRACTION)
+    row.update(threshold_metrics(y_true, test_scores, threshold))
+    return {"row": row, "scores": test_scores, "y_true": y_true}
 
 
 def evaluate_fold(spec: dict, train: pd.DataFrame, test: pd.DataFrame) -> dict:
-    cols = spec["columns"]
-    Xtr, ytr = _xy(train, cols)
-    Xte, yte = _xy(test, cols)
-    pipe = F.make_pipeline(spec["estimator"], spec["kind"], cols)
-    pipe.fit(Xtr, ytr)
-    scores = pipe.predict_proba(Xte)[:, 1]
-    y_true = yte.to_numpy()
+    pipe = _fit(spec, train)
+    scores = pipe.predict_proba(F.model_matrix(test, spec["columns"]))[:, 1]
+    y_true = (test["y"] == POSITIVE).astype(int).to_numpy()
     out = headline(y_true, scores)
     out["top_capacity"] = top_k_metrics(y_true, scores, CAPACITY_FRACTION)
     return out
@@ -193,6 +193,7 @@ def main() -> None:
     t0 = time.time()
     df = load_raw()
     train, val, test = chronological_split(df)
+    development = pd.concat([train, val])
     specs = build_models()
 
     holdouts = [evaluate_holdout(spec, train, val, test) for spec in specs]
@@ -200,23 +201,28 @@ def main() -> None:
     scores = {h["row"]["key"]: h["scores"] for h in holdouts}
     y_test = holdouts[0]["y_true"]
 
-    # Model choice uses the validation block only, never the holdout.
-    candidates = [r for r in rows if r["group"] != "leakage" and r["key"] != "dummy"]
-    best = max(candidates, key=lambda r: r["validation_roc_auc"])
+    eligible = [r for r in rows if r["group"] not in ("leakage", "baseline")]
+    best = max(eligible, key=lambda r: r["validation_roc_auc"])
 
     folds = []
-    for i, (fold_train, fold_test) in enumerate(walk_forward_folds(df, n_folds=N_FOLDS), start=1):
+    for i, (fold_train, fold_test) in enumerate(
+        walk_forward_folds(development, n_folds=N_FOLDS), start=1
+    ):
         per_model = {}
         for spec in specs:
             if spec["group"] == "leakage":
                 continue
             per_model[spec["key"]] = evaluate_fold(spec, fold_train, fold_test)
+        fold_winner = max(
+            (k for k in per_model if k != "dummy"), key=lambda k: per_model[k]["roc_auc"]
+        )
         folds.append(
             {
                 "fold": i,
                 "train_rows": int(len(fold_train)),
                 "test_rows": int(len(fold_test)),
                 "test_positive_rate": float((fold_test["y"] == POSITIVE).mean()),
+                "winner": fold_winner,
                 "models": per_model,
             }
         )
@@ -257,8 +263,8 @@ def main() -> None:
             "train_positive_rate": float((train["y"] == POSITIVE).mean()),
             "validation_positive_rate": float((val["y"] == POSITIVE).mean()),
             "test_positive_rate": float((test["y"] == POSITIVE).mean()),
-            "threshold_selection": "F1-optimal threshold picked on the validation block; models then refit on train + validation",
-            "model_selection": "highest validation ROC-AUC among non-leaky models",
+            "threshold_selection": "F1-optimal threshold on the validation block, applied unchanged to the same model scored on the holdout (no refit)",
+            "model_selection": "highest validation ROC-AUC among the non-leaky, non-dummy models",
         },
         "capacity_fraction": CAPACITY_FRACTION,
         "models": rows,
@@ -274,6 +280,7 @@ def main() -> None:
         },
         "runtime_seconds": round(time.time() - t0, 1),
     }
+    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(RESULTS_PATH, "w", encoding="utf-8") as fh:
         json.dump(results, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
