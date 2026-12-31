@@ -100,6 +100,14 @@ def calibration_table(y_true: np.ndarray, scores: np.ndarray, n_bins: int = 10) 
 
 
 def headline(y_true: np.ndarray, scores: np.ndarray) -> dict:
+    """ROC-AUC, PR-AUC and Brier for one model.
+
+    A block with a single class cannot be scored: scikit-learn returns a
+    meaningless 1.0 with a warning, so the guard is explicit here.
+    """
+    y_true = np.asarray(y_true)
+    if y_true.size == 0 or y_true.min() == y_true.max():
+        raise ValueError("headline metrics need both classes present in y_true")
     return {
         "roc_auc": float(roc_auc_score(y_true, scores)),
         "pr_auc": float(average_precision_score(y_true, scores)),
