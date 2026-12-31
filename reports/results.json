@@ -37,7 +37,7 @@
     "validation_positive_rate": 0.12867981790591806,
     "test_positive_rate": 0.3083272638990046,
     "threshold_selection": "F1-optimal threshold on the validation block, applied unchanged to the same model scored on the holdout (no refit)",
-    "model_selection": "highest validation ROC-AUC among the non-leaky, non-dummy models"
+    "model_selection": "highest mean ROC-AUC across the four expanding folds inside the development window, tie-broken by validation ROC-AUC; the holdout is never used to choose a model"
   },
   "capacity_fraction": 0.1,
   "models": [
@@ -71,7 +71,8 @@
       "precision": 0.3083272638990046,
       "recall": 1.0,
       "f1": 0.4713304880311746,
-      "flagged_rate": 1.0
+      "flagged_rate": 1.0,
+      "walk_forward_roc_mean": 0.5
     },
     {
       "key": "logreg",
@@ -103,7 +104,8 @@
       "precision": 0.43851178642431127,
       "recall": 0.6078740157480315,
       "f1": 0.5094868833525821,
-      "flagged_rate": 0.42740956542850206
+      "flagged_rate": 0.42740956542850206,
+      "walk_forward_roc_mean": 0.5781522659098757
     },
     {
       "key": "logreg_nomacro",
@@ -135,7 +137,8 @@
       "precision": 0.5123911587407903,
       "recall": 0.30118110236220474,
       "f1": 0.3793701958839574,
-      "flagged_rate": 0.181233309055596
+      "flagged_rate": 0.181233309055596,
+      "walk_forward_roc_mean": 0.5482859302313651
     },
     {
       "key": "histgb",
@@ -167,7 +170,8 @@
       "precision": 0.4693599636858829,
       "recall": 0.40708661417322833,
       "f1": 0.436010963525195,
-      "flagged_rate": 0.267419276523428
+      "flagged_rate": 0.267419276523428,
+      "walk_forward_roc_mean": 0.5448318391235806
     },
     {
       "key": "histgb_nomacro",
@@ -199,7 +203,8 @@
       "precision": 0.4678727386150967,
       "recall": 0.2952755905511811,
       "f1": 0.3620564808110065,
-      "flagged_rate": 0.19458606457878125
+      "flagged_rate": 0.19458606457878125,
+      "walk_forward_roc_mean": 0.5424802500134059
     },
     {
       "key": "histgb_duration",
@@ -231,10 +236,11 @@
       "precision": 0.582126603227141,
       "recall": 0.5539370078740158,
       "f1": 0.567682065765584,
-      "flagged_rate": 0.29339645545035203
+      "flagged_rate": 0.29339645545035203,
+      "walk_forward_roc_mean": null
     }
   ],
-  "best_model": "logreg_nomacro",
+  "best_model": "logreg",
   "walk_forward": {
     "n_folds": 4,
     "folds": [
@@ -736,57 +742,57 @@
   "calibration": [
     {
       "bin": "0.0-0.1",
-      "n": 6317,
-      "mean_pred": 0.04503726228401926,
-      "observed": 0.2471109703973405
+      "n": 3996,
+      "mean_pred": 0.06823778790106565,
+      "observed": 0.19894894894894896
     },
     {
       "bin": "0.1-0.2",
-      "n": 864,
-      "mean_pred": 0.13260402582023711,
-      "observed": 0.5208333333333334
+      "n": 2324,
+      "mean_pred": 0.1385553156581191,
+      "observed": 0.3769363166953528
     },
     {
       "bin": "0.2-0.3",
-      "n": 188,
-      "mean_pred": 0.23988958387594292,
-      "observed": 0.601063829787234
+      "n": 961,
+      "mean_pred": 0.2460506179159159,
+      "observed": 0.4328824141519251
     },
     {
       "bin": "0.3-0.4",
-      "n": 120,
-      "mean_pred": 0.3524834335321843,
-      "observed": 0.4666666666666667
+      "n": 356,
+      "mean_pred": 0.34029707216169297,
+      "observed": 0.47752808988764045
     },
     {
       "bin": "0.4-0.5",
-      "n": 162,
-      "mean_pred": 0.4487694867879456,
-      "observed": 0.49382716049382713
+      "n": 250,
+      "mean_pred": 0.446486144524461,
+      "observed": 0.436
     },
     {
       "bin": "0.5-0.6",
-      "n": 214,
-      "mean_pred": 0.5538352553264382,
-      "observed": 0.4252336448598131
+      "n": 172,
+      "mean_pred": 0.5392412565216061,
+      "observed": 0.43023255813953487
     },
     {
       "bin": "0.6-0.7",
-      "n": 245,
-      "mean_pred": 0.6442834456099941,
-      "observed": 0.46530612244897956
+      "n": 121,
+      "mean_pred": 0.6427385270119439,
+      "observed": 0.5289256198347108
     },
     {
       "bin": "0.7-0.8",
-      "n": 115,
-      "mean_pred": 0.7470158314210904,
-      "observed": 0.5565217391304348
+      "n": 49,
+      "mean_pred": 0.7449358033429798,
+      "observed": 0.6122448979591837
     },
     {
       "bin": "0.8-0.9",
-      "n": 13,
-      "mean_pred": 0.8363202510605805,
-      "observed": 0.8461538461538461
+      "n": 9,
+      "mean_pred": 0.8403717563618865,
+      "observed": 0.6666666666666666
     },
     {
       "bin": "0.9-1.0",

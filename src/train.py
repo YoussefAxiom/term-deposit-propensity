@@ -27,6 +27,7 @@ import sklearn
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 
 from src import features as F
 from src.data import (
@@ -162,9 +163,7 @@ def evaluate_holdout(spec: dict, train: pd.DataFrame, val: pd.DataFrame, test: p
         "n_features": len(cols),
         "uses_duration": "duration" in cols,
         "validation_roc_auc": float(
-            __import__("sklearn.metrics", fromlist=["roc_auc_score"]).roc_auc_score(
-                (val["y"] == POSITIVE).astype(int), val_scores
-            )
+            roc_auc_score((val["y"] == POSITIVE).astype(int), val_scores)
         ),
     }
     row.update(headline(y_true, test_scores))
@@ -201,9 +200,6 @@ def main() -> None:
     scores = {h["row"]["key"]: h["scores"] for h in holdouts}
     y_test = holdouts[0]["y_true"]
 
-    eligible = [r for r in rows if r["group"] not in ("leakage", "baseline")]
-    best = max(eligible, key=lambda r: r["validation_roc_auc"])
-
     folds = []
     for i, (fold_train, fold_test) in enumerate(
         walk_forward_folds(development, n_folds=N_FOLDS), start=1
@@ -227,6 +223,7 @@ def main() -> None:
             }
         )
 
+    eligible = [r for r in rows if r["group"] not in ("leakage", "baseline")]
     walk_forward = {}
     for spec in specs:
         if spec["group"] == "leakage":
@@ -239,6 +236,14 @@ def main() -> None:
             "brier": _mean_std([f["models"][key]["brier"] for f in folds]),
             "precision_at_k": _mean_std([f["models"][key]["top_capacity"]["precision_at_k"] for f in folds]),
         }
+
+    fold_mean_roc = {key: v["roc_auc"]["mean"] for key, v in walk_forward.items()}
+    for row in rows:
+        row["walk_forward_roc_mean"] = fold_mean_roc.get(row["key"])
+    best = max(
+        eligible,
+        key=lambda r: (fold_mean_roc[r["key"]], r["validation_roc_auc"]),
+    )
 
     results = {
         "dataset": {
@@ -264,7 +269,10 @@ def main() -> None:
             "validation_positive_rate": float((val["y"] == POSITIVE).mean()),
             "test_positive_rate": float((test["y"] == POSITIVE).mean()),
             "threshold_selection": "F1-optimal threshold on the validation block, applied unchanged to the same model scored on the holdout (no refit)",
-            "model_selection": "highest validation ROC-AUC among the non-leaky, non-dummy models",
+            "model_selection": (
+                "highest mean ROC-AUC across the four expanding folds inside the development window, "
+                "tie-broken by validation ROC-AUC; the holdout is never used to choose a model"
+            ),
         },
         "capacity_fraction": CAPACITY_FRACTION,
         "models": rows,

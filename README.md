@@ -12,10 +12,11 @@ Results generated on 2026-12-31 with scikit-learn 1.7.2, numpy 2.2.6, pandas 2.3
 ## Headline
 
 - Holdout is the **last 20% of contacts** (8,238 rows), never used for fitting or tuning.
-- Best model by validation ROC-AUC: **Logistic regression, no macro features**.
-- On the holdout it reaches ROC-AUC **0.6899** (95% CI 0.6453 - 0.7222) and PR-AUC **0.4660** (95% CI 0.4241 - 0.5096), against a dummy baseline at ROC-AUC 0.5000.
-- Calling the top 10% of scored clients first yields precision **48.18%** (1.56x the holdout base rate of 30.83%).
-- Across four expanding-window folds the same model averages ROC-AUC 0.5483 (std 0.0716) - see the drift note.
+- Best model by mean ROC-AUC across the four development-window folds: **Logistic regression**.
+- On the holdout it reaches ROC-AUC **0.6372** (95% CI 0.5882 - 0.6783) and PR-AUC **0.4275** (95% CI 0.3881 - 0.4635), against a dummy baseline at ROC-AUC 0.5000.
+- Calling the top 10% of scored clients first yields precision **48.06%** (1.56x the holdout base rate of 30.83%).
+- The model with the best holdout ROC-AUC is a different one: **Logistic regression, no macro features** at 0.6899. Selection by fold mean and the holdout disagree, which is the honest picture: on this data neither rule is reliable enough to crown a winner, so both rows are reported.
+- Across four expanding-window folds the same model averages ROC-AUC 0.5782 (std 0.0628) - see the drift note.
 - The subscription rate is 5.65% in the training block and 30.83% in the holdout; the probabilities are badly calibrated even where the ranking works (see the calibration table).
 
 ## Dataset
@@ -39,7 +40,7 @@ Results generated on 2026-12-31 with scikit-learn 1.7.2, numpy 2.2.6, pandas 2.3
 | Holdout (last 20%) | 8,238 | 30.83% | final numbers, scored once |
 
 - F1-optimal threshold on the validation block, applied unchanged to the same model scored on the holdout (no refit).
-- Highest validation ROC-AUC among the non-leaky, non-dummy models.
+- Highest mean ROC-AUC across the four expanding folds inside the development window, tie-broken by validation ROC-AUC; the holdout is never used to choose a model.
 - Four expanding-window folds (4 folds, 15% test blocks) repeat the comparison along the timeline.
 
 ## Prediction-time contract
@@ -114,22 +115,22 @@ help a model that can extrapolate a trend and hurt one that cannot:
 
 The ranking winner and the top-of-list winner are different models: Logistic regression, no macro features leads on ROC-AUC (0.6899), while Gradient boosting (all features) puts the most positives in the top 10% (50.49% against 48.18%). Which one matters depends on whether the campaign is scored by ranking quality or by a fixed daily call budget.
 
-## Calibration of Logistic regression, no macro features
+## Calibration of Logistic regression
 
 | Predicted probability bin | Rows | Mean prediction | Observed rate |
 | --- | ---: | ---: | ---: |
-| 0.0-0.1 | 6,317 | 4.50% | 24.71% |
-| 0.1-0.2 | 864 | 13.26% | 52.08% |
-| 0.2-0.3 | 188 | 23.99% | 60.11% |
-| 0.3-0.4 | 120 | 35.25% | 46.67% |
-| 0.4-0.5 | 162 | 44.88% | 49.38% |
-| 0.5-0.6 | 214 | 55.38% | 42.52% |
-| 0.6-0.7 | 245 | 64.43% | 46.53% |
-| 0.7-0.8 | 115 | 74.70% | 55.65% |
-| 0.8-0.9 | 13 | 83.63% | 84.62% |
+| 0.0-0.1 | 3,996 | 6.82% | 19.89% |
+| 0.1-0.2 | 2,324 | 13.86% | 37.69% |
+| 0.2-0.3 | 961 | 24.61% | 43.29% |
+| 0.3-0.4 | 356 | 34.03% | 47.75% |
+| 0.4-0.5 | 250 | 44.65% | 43.60% |
+| 0.5-0.6 | 172 | 53.92% | 43.02% |
+| 0.6-0.7 | 121 | 64.27% | 52.89% |
+| 0.7-0.8 | 49 | 74.49% | 61.22% |
+| 0.8-0.9 | 9 | 84.04% | 66.67% |
 | 0.9-1.0 | 0 | - | - |
 
-Mean predicted probability on the holdout: 11.32%; observed subscription rate: 30.83%. Brier score: 0.2498.
+Mean predicted probability on the holdout: 15.52%; observed subscription rate: 30.83%. Brier score: 0.2308.
 The gap between those two numbers is the calibration error, reported as
 observed. The table above shows it row by row; the cause is not attributed
 here, and a deployed model would need a recalibration step fitted on a

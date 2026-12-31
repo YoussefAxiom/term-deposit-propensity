@@ -99,7 +99,7 @@ def readme(r: dict) -> str:
     a("## Headline")
     a("")
     a(f"- Holdout is the **last {pct(s['test_fraction'], 0)} of contacts** ({s['test_rows']:,} rows), never used for fitting or tuning.")
-    a(f"- Best model by validation ROC-AUC: **{best['name']}**.")
+    a(f"- Best model by mean ROC-AUC across the four development-window folds: **{best['name']}**.")
     a(f"- On the holdout it reaches ROC-AUC **{num(best['roc_auc'])}** "
       f"(95% CI {ci(best['roc_auc_ci'])}) and PR-AUC **{num(best['pr_auc'])}** "
       f"(95% CI {ci(best['pr_auc_ci'])}), against a dummy baseline at ROC-AUC "
@@ -112,8 +112,9 @@ def readme(r: dict) -> str:
     )
     if holdout_best["key"] != best["key"]:
         a(f"- The model with the best holdout ROC-AUC is a different one: **{holdout_best['name']}** at "
-          f"{num(holdout_best['roc_auc'])}. Choosing between them on a "
-          f"{s['validation_rows']:,}-row validation block is noisy, which is what the folds below are for.")
+          f"{num(holdout_best['roc_auc'])}. Selection by fold mean and the holdout disagree, which is "
+          f"the honest picture: on this data neither rule is reliable enough to crown a winner, so both "
+          f"rows are reported.")
     a(f"- Across four expanding-window folds the same model averages ROC-AUC "
       f"{num(wf['summary'][best['key']]['roc_auc']['mean'])} "
       f"(std {num(wf['summary'][best['key']]['roc_auc']['std'])}) - see the drift note.")

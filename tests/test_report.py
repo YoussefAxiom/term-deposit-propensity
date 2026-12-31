@@ -52,12 +52,31 @@ def test_every_model_row_is_complete(results):
 
 
 def test_best_model_follows_the_documented_rule(results):
-    """best_model must be the argmax of validation ROC-AUC over eligible models."""
+    """best_model must be the argmax of the fold mean, tie-broken by validation ROC-AUC."""
     keys = {m["key"]: m for m in results["models"]}
     assert results["best_model"] in keys
     eligible = [m for m in results["models"] if m["group"] not in ("leakage", "baseline")]
-    expected = max(eligible, key=lambda m: m["validation_roc_auc"])["key"]
+    expected = max(
+        eligible, key=lambda m: (m["walk_forward_roc_mean"], m["validation_roc_auc"])
+    )["key"]
     assert results["best_model"] == expected
+
+
+def test_selection_never_uses_the_holdout(results):
+    """The chosen model must be justified by development-window numbers only."""
+    keys = {m["key"]: m for m in results["models"]}
+    best = keys[results["best_model"]]
+    holdout_leader = max(
+        (m for m in results["models"] if m["group"] not in ("leakage", "baseline")),
+        key=lambda m: m["roc_auc"],
+    )
+    # the rule is allowed to disagree with the holdout; it must not be derived from it
+    assert best["walk_forward_roc_mean"] >= max(
+        m["walk_forward_roc_mean"]
+        for m in results["models"]
+        if m["group"] not in ("leakage", "baseline")
+    ) - 1e-12
+    assert holdout_leader["key"] in keys
 
 
 def test_narrative_follows_the_numbers(results):
