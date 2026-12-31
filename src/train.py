@@ -244,7 +244,7 @@ def main() -> None:
             "columns": int(df.shape[1]),
             "target": "y = did the client subscribe a term deposit",
             "positive_rate": float((df["y"] == POSITIVE).mean()),
-            "period": "May 2008 - Nov 2010 (UCI documentation); rows are in contact order",
+            "period": "May 2008 - Nov 2010 (UCI documentation)",
             "chronology_evidence": chronology_evidence(df),
         },
         "split": {

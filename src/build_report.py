@@ -97,7 +97,7 @@ def readme(r: dict) -> str:
     a(f"- **{d['name']}**, {d['rows']:,} rows x {d['columns']} columns, one row per outbound contact.")
     a(f"- Source: {d['source_url']} (file `{d['file']}`, SHA-256 `{d['sha256']}`).")
     a(f"- Target: `{d['target']}`. Positive rate over the whole file: {pct(d['positive_rate'])}.")
-    a(f"- Period: {d['period']}.")
+    a(f"- Period: {d['period']}; rows are in contact order.")
     a("- The file carries no date column. Row order *is* the time order, so the")
     a("  split is made on row position and the ordering is checked rather than")
     a(f"  assumed: the macro series `nr.employed` has "
@@ -397,9 +397,9 @@ def page(r: dict) -> str:
 
 <div class="cards">
   <div class="card accent">
-    <div class="k">Holdout ROC-AUC ({best['name']})</div>
+    <div class="k">Holdout ROC-AUC</div>
     <div class="v">{num(best['roc_auc'])}</div>
-    <div class="s">95% CI {ci(best['roc_auc_ci'])}</div>
+    <div class="s">{best['name']} · 95% CI {ci(best['roc_auc_ci'])}</div>
   </div>
   <div class="card blue">
     <div class="k">Holdout PR-AUC</div>
@@ -423,8 +423,8 @@ def page(r: dict) -> str:
 outbound call. Target: <code>{d['target']}</code>; {pct(d['positive_rate'])} of all
 contacts say yes. Source: <a href="{d['source_url']}">UCI Machine Learning Repository</a>.
 The file is included unmodified, SHA-256 <code>{d['sha256'][:16]}…</code>.</p>
-<p>The file has no date column; rows are in contact order ({d['period']}). The split
-therefore follows row position, and the ordering is checked instead of assumed:
+<p>The file has no date column; rows are in contact order ({d['period']}). The
+split therefore follows row position, and the ordering is checked instead of assumed:
 <code>nr.employed</code> takes {d['chronology_evidence']['distinct_nr_employed_values']} distinct values in exactly
 {d['chronology_evidence']['contiguous_nr_employed_blocks']} contiguous runs, so each value appears once, in one block.
 Months first appear in the order {months}.</p>

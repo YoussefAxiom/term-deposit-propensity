@@ -8,7 +8,7 @@
     "columns": 21,
     "target": "y = did the client subscribe a term deposit",
     "positive_rate": 0.11265417111780131,
-    "period": "May 2008 - Nov 2010 (UCI documentation); rows are in contact order",
+    "period": "May 2008 - Nov 2010 (UCI documentation)",
     "chronology_evidence": {
       "distinct_nr_employed_values": 11,
       "contiguous_nr_employed_blocks": 11,

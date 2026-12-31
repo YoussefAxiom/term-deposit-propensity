@@ -77,9 +77,9 @@ a:hover { text-decoration: underline; }
 
 <div class="cards">
   <div class="card accent">
-    <div class="k">Holdout ROC-AUC (Logistic regression, no macro features)</div>
+    <div class="k">Holdout ROC-AUC</div>
     <div class="v">0.7014</div>
-    <div class="s">95% CI 0.6896 - 0.7140</div>
+    <div class="s">Logistic regression, no macro features · 95% CI 0.6896 - 0.7140</div>
   </div>
   <div class="card blue">
     <div class="k">Holdout PR-AUC</div>
@@ -103,8 +103,8 @@ a:hover { text-decoration: underline; }
 outbound call. Target: <code>y = did the client subscribe a term deposit</code>; 11.27% of all
 contacts say yes. Source: <a href="https://archive.ics.uci.edu/dataset/222/bank+marketing">UCI Machine Learning Repository</a>.
 The file is included unmodified, SHA-256 <code>74adfc578bf77a7f…</code>.</p>
-<p>The file has no date column; rows are in contact order (May 2008 - Nov 2010 (UCI documentation); rows are in contact order). The split
-therefore follows row position, and the ordering is checked instead of assumed:
+<p>The file has no date column; rows are in contact order (May 2008 - Nov 2010 (UCI documentation)). The
+split therefore follows row position, and the ordering is checked instead of assumed:
 <code>nr.employed</code> takes 11 distinct values in exactly
 11 contiguous runs, so each value appears once, in one block.
 Months first appear in the order may, jun, jul, aug, oct, nov, dec, mar, apr, sep.</p>
