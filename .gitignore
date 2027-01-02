@@ -14,3 +14,4 @@ __MACOSX/
 *.p12
 *.pfx
 secrets.json
+!.env.example
